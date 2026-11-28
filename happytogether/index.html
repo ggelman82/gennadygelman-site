@@ -16,7 +16,7 @@
 
 /* Comfortable phone reading, with full-size inputs and wrapping controls. */
 @media(max-width:680px){
- :root{font-size:18px}
+ :root{font-size:22px}
  .hero{grid-template-columns:minmax(0,1fr) auto}
  .hero p,.card p,.dialog-body p,.loop>p,.loop-item p,.search-note{font-size:1rem;line-height:1.6}
  .card h3,.loop-item strong{font-size:1.1rem;line-height:1.35;overflow-wrap:anywhere}
@@ -26,12 +26,23 @@
  .tabs button,.suggestions button,.author-filters,.author-filters button,.card-actions button,.loop-item button,.tool{font-size:.9rem;min-height:44px}
  .preview,.capture-note,.inline-status,.card-meta,.badge,.author-label,.field small,.identity-strip,.attribution-note,.count,footer,.connection,.connection span,.error{font-size:.875rem;line-height:1.5}
  .disclosure{font-size:.9rem!important}.toast{font-size:.95rem;line-height:1.5}
- .card{grid-template-columns:37px minmax(0,1fr) 44px}.card-edit{width:44px;min-height:44px}
+ .card{grid-template-columns:minmax(0,1fr) 48px;padding:18px;gap:12px}.card>.tile{grid-column:1;grid-row:1}.card>div:not(.tile){grid-column:1/-1;grid-row:2;min-width:0}.card-edit{grid-column:2;grid-row:1;width:48px;min-height:48px}
  .card-actions,.capture-bottom,.dialog-actions,.connection,.section-head{flex-wrap:wrap}
  .card-actions button{white-space:normal}.card h3,.connection strong,.connection span{overflow-wrap:anywhere}
  .connection span{text-align:left}.section-head .count{flex-shrink:0}
  .loop-item{grid-template-columns:minmax(0,1fr)}.loop-item button{grid-column:1;grid-row:auto;justify-self:start;margin-top:10px}
- .hero .eyebrow{font-size:.8rem}.capture-tools{flex-shrink:0}
+ .hero .eyebrow{font-size:.9rem}.capture-tools{flex-shrink:0}
+ .hero .orbit{display:none}.hero{grid-template-columns:1fr}.hero p{max-width:none}
+ .brand{font-size:1.05rem}.brand-icon{flex-shrink:0}.header-right{gap:0}header{padding:0 14px}
+ .card-meta,.badge,.author-label,.field small,.capture-note,.inline-status,.preview,.identity-strip,.attribution-note,.count,footer,.connection,.connection span,.error{font-size:.91rem}
+ .tabs button,.suggestions button,.author-filters,.author-filters button,.card-actions button,.loop-item button,.tool{font-size:1rem;min-height:48px}
+ .segmented{flex-wrap:wrap}.segmented button{flex:1 1 120px;min-height:48px}
+ .capture-bottom>.primary{width:100%}.capture-tools{gap:10px}.tool .tool-label{display:inline}
+ .dialog-actions{display:grid;grid-template-columns:1fr}.dialog-actions>*{width:100%;min-height:48px}
+ .dialog-head h2{font-size:1.15rem}.dialog-head{align-items:flex-start}.dialog-head>.plain{flex-shrink:0}
+ .hero h1{font-size:1.8rem}.tabs{flex-wrap:wrap;overflow:visible}.tabs button{white-space:normal}
+ .author-filters{gap:8px}.suggestions button{text-align:left}.toast{width:calc(100vw - 30px);flex-wrap:wrap}
+ .auth-gate{margin:6vh auto}.field select{max-width:100%}
 }
 @media(max-width:380px){.hero .orbit{display:none}.hero{grid-template-columns:1fr}.dialog-actions>*{flex:1}.dialog-head h2{font-size:1.15rem}}
 .auth-gate{max-width:680px;margin:12vh auto;padding:24px;text-align:center}.auth-gate h1{font-size:clamp(2rem,5vw,3.2rem);letter-spacing:-.05em;line-height:1.15}.auth-gate p{color:var(--muted);line-height:1.7}.auth-gate .primary{margin:20px 0 8px}#entryPerson:disabled{opacity:1;color:var(--ink)}
