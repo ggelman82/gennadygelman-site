@@ -88,6 +88,11 @@
   #gate h1{font-family:Newsreader,Georgia,serif;font-weight:400;font-size:clamp(40px,7vw,76px);line-height:1;letter-spacing:-.025em;margin:0 0 28px}
   #gate h1 em{color:var(--accent)}
   .doors{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:14px}
+  .quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:22px 0 0}
+  .quick-k{font-family:"Geist Mono",monospace;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-right:6px}
+  .quick a{text-decoration:none;color:var(--ink);font-size:15.5px;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+  .quick a:hover{border-color:var(--ink)}
+  .quick a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   @media (max-width:860px){.doors{grid-template-columns:1fr}}
   .door{all:unset;cursor:pointer;box-sizing:border-box;border-radius:var(--r);padding:clamp(22px,3vw,30px);min-height:clamp(150px,34vh,330px);display:flex;flex-direction:column;justify-content:space-between;gap:18px;border:1.5px solid transparent;transition:transform .2s ease,box-shadow .2s ease,border-color .2s}
   .door:hover{transform:translateY(-3px);box-shadow:0 18px 40px -22px rgba(14,23,52,.5);border-color:rgba(14,23,52,.35)}
@@ -313,7 +318,7 @@
   <div class="doors">
     <button class="door d-patient" data-who="patient">
       <span class="k">Patients &amp; families</span>
-      <span><span class="t">I'm a patient</span><span class="s">Guides on flu, weight and food, plus the apps and books I recommend.</span></span>
+      <span><span class="t">I'm a patient</span><span class="s">Get ready for your visit, plan prevention and screening, and learn about cholesterol, memory, weight and more.</span></span>
       <span class="arrow" aria-hidden="true">→</span>
     </button>
     <button class="door d-clinician" data-who="clinician">
@@ -327,6 +332,13 @@
       <span class="arrow" aria-hidden="true">→</span>
     </button>
   </div>
+  <nav class="quick" aria-label="Start with a popular topic">
+    <span class="quick-k">Or start with</span>
+    <a href="/patients/visit/">Prepare for my visit</a>
+    <a href="/patients/screening/">Cancer screening</a>
+    <a href="/patients/cholesterol/">Cholesterol</a>
+    <a href="/patients/advance-care-planning/">Advance care planning</a>
+  </nav>
   <p class="gate-note">Nothing on this site replaces a visit with your own clinician.</p>
 </section>
 
