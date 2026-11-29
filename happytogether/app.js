@@ -73,15 +73,75 @@ $('importInput').onchange=async()=>{
   if(await persist([...records,...next]))toast('Backup notes added to your shared space.');
  }catch(e){$('settingsStatus').textContent=e.message||'Could not read that backup.';}finally{$('importInput').value='';}
 };
+const AI_ENABLED=true;
+// Included inside the app closure by build.mjs. Never saves an AI result by itself.
+let cleanupEpoch=0,cleanupOriginal=null,cleanupSuggestion=null;
+const nav=typeof navigator==='undefined'?{}:navigator;
+const applePhone=/iPhone|iPad|iPod/.test(nav.userAgent||'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1);
+const aiMessage=message=>{$('aiStatus').textContent=message;};
+function clearCleanup(){
+ cleanupEpoch++;cleanupOriginal=null;cleanupSuggestion=null;$('aiComparison').hidden=true;
+ $('aiOriginal').textContent='';$('aiSuggestion').textContent='';
+ $('aiCleanup').disabled=!AI_ENABLED;$('aiCleanup').textContent='Clean up with AI';
+ aiMessage(AI_ENABLED?'Only this title and note are sent to Claude. You review the rewrite before saving.':'AI cleanup is prepared but not activated yet. You can still edit and save normally.');
+}
+const editorBeforeAI=openEditor;
+openEditor=function(...args){clearCleanup();editorBeforeAI(...args);};
+$('aiCleanup').onclick=async()=>{
+ if(!AI_ENABLED||!currentPerson||!cloud)return;
+ const original={title:$('entryTitle').value,body:$('entryBody').value,id:editingId};
+ if(!(original.title+original.body).trim()){aiMessage('Add some words first.');return;}
+ const generation=++cleanupEpoch,person=currentPerson;
+ $('aiCleanup').disabled=true;aiMessage('Tidying the wording. Your original is unchanged.');
+ try{
+  const result=await cloud.assist({action:'cleanup',title:original.title,body:original.body});
+  if(generation!==cleanupEpoch||person!==currentPerson||!$('editor').open)return;
+  if(original.id!==editingId||original.title!==$('entryTitle').value||original.body!==$('entryBody').value){aiMessage('You edited this note while AI was working. Run cleanup again when ready.');return;}
+  if(typeof result?.title!=='string'||typeof result?.body!=='string'||result.title.length>160||result.body.length>6000)throw Error('AI returned an invalid suggestion.');
+  cleanupOriginal=original;cleanupSuggestion=result;
+  $('aiOriginal').textContent=original.title+'\n\n'+original.body;
+  $('aiSuggestion').textContent=result.title+'\n\n'+result.body;
+  $('aiComparison').hidden=false;$('aiApply').hidden=false;$('aiKeep').textContent='Keep original';
+  aiMessage('Review the wording. Dates, locations, categories and photos are unchanged.');
+ }catch(error){if(generation===cleanupEpoch)aiMessage((error.message||'AI is unavailable.')+' Your original is unchanged.');}
+ finally{if(generation===cleanupEpoch)$('aiCleanup').disabled=false;}
+};
+$('aiApply').onclick=()=>{
+ if(!cleanupOriginal||!cleanupSuggestion)return;
+ if($('entryTitle').value!==cleanupOriginal.title||$('entryBody').value!==cleanupOriginal.body){aiMessage('Your edits are newer than this suggestion. Run cleanup again.');return;}
+ $('entryTitle').value=cleanupSuggestion.title;$('entryBody').value=cleanupSuggestion.body;
+ $('aiApply').hidden=true;$('aiKeep').textContent='Undo rewrite';aiMessage('Rewrite applied to the draft. Nothing is saved until you choose Save for us.');
+};
+$('aiKeep').onclick=()=>{
+ if(cleanupOriginal&&cleanupSuggestion&&$('aiApply').hidden){
+  if($('entryTitle').value!==cleanupSuggestion.title||$('entryBody').value!==cleanupSuggestion.body){aiMessage('You made further edits. The original is shown below so you can copy the parts you want.');return;}
+  $('entryTitle').value=cleanupOriginal.title;$('entryBody').value=cleanupOriginal.body;
+ }
+ clearCleanup();
+};
+function keyboardVoice(){
+ $('captureText').focus();
+ $('captureStatus').hidden=false;
+ $('captureStatus').textContent=applePhone?'Tap the microphone on the iPhone keyboard to dictate. If it is missing, turn on Settings > General > Keyboard > Enable Dictation.':'Use the microphone on your phone keyboard to dictate into this box.';
+}
+const browserDictationBeforeAI=$('voiceButton').onclick;
+$('voiceButton').onclick=()=>{
+ if(recording){recognizer?.stop();return;}
+ if(applePhone||!Speech)keyboardVoice();else browserDictationBeforeAI();
+};
+function resetAssistance(){clearCleanup();}
+$('voiceCapability').textContent=applePhone?'iPhone keyboard dictation':'Browser dictation, with keyboard dictation as a fallback';
+if(applePhone){$('voiceButton').title='Use iPhone keyboard dictation';$('voiceButton').setAttribute('aria-label','Use iPhone keyboard dictation');}
+
 function showAccount(user){
  currentPerson=user?.actor||null;records=[];undoState=null;render();
  $('household').hidden=!user;$('authGate').hidden=!!user;$('settingsButton').hidden=!user;
  $('signedInName').textContent=user?'Signed in as '+authorName(user.actor):'';
- if(!user){recognizer?.abort();recording=false;$('editor').close();$('settings').close();clearCapture();draftPhoto='';$('entryPhoto').removeAttribute('src');$('editForm').reset();$('toast').hidden=true;}
+ if(!user){resetAssistance();recognizer?.abort();recording=false;$('editor').close();$('settings').close();clearCapture();draftPhoto='';$('entryPhoto').removeAttribute('src');$('editForm').reset();$('toast').hidden=true;}
 }
 showAccount(null);
 $('loginButton').onclick=async()=>{try{if(!cloud)throw Error('Shared service is not connected yet.');await cloud.login();}catch(e){$('authStatus').textContent=e.code==='auth/popup-blocked'?'Allow the Google sign-in popup, then try again.':e.message||'Sign-in did not complete. Try again.';}};
 $('signOutButton').onclick=async()=>{try{await cloud.logout();}catch{toast('Could not sign out. Try again.');}};
-import('./cloud.js').then(({connect})=>{cloud=connect({onUser:showAccount,onRecords:rows=>{records=rows;render();},onStatus:message=>{$('syncStatus').textContent=message;$('syncStatus').dataset.state=message==='Shared and up to date.'?'ready':'notice';$('authStatus').textContent=message;}});$('loginButton').disabled=false;}).catch(error=>{$('authStatus').textContent=error.message||'The shared service could not load. Please reconnect and reload.';});
+import('./cloud.js?v=0710bf24343b').then(({connect})=>{cloud=connect({onUser:showAccount,onRecords:rows=>{records=rows;render();},onStatus:message=>{$('syncStatus').textContent=message;$('syncStatus').dataset.state=message==='Shared and up to date.'?'ready':'notice';$('authStatus').textContent=message;}});$('loginButton').disabled=false;}).catch(error=>{$('authStatus').textContent=error.message||'The shared service could not load. Please reconnect and reload.';});
 render();
 })();

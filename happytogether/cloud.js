@@ -34,6 +34,21 @@ export function connect({onUser,onRecords,onStatus}) {
     },()=>{ready=false;onRecords([]);onStatus('Could not load shared notes. Check your connection and account access.');});
   });
   return {
+    async assist(data){
+      if(!auth.currentUser||!actor)throw Error('Sign in before using AI.');
+      const generation=epoch;
+      const token=await auth.currentUser.getIdToken();
+      if(generation!==epoch)throw Error('Your account changed. Try again.');
+      const response=await fetch('https://remy-git-875617979437.us-east4.run.app/happy-together/cleanup',{
+        method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({action:'cleanup',title:data.title,body:data.body}),
+        signal:AbortSignal.timeout(60000),credentials:'omit'
+      });
+      if(generation!==epoch)throw Error('Your account changed. The suggestion was discarded.');
+      const result=await response.json();
+      if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'Claude is unavailable.');
+      return result;
+    },
     async login(){const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);},
     async logout(){await signOut(auth);},
     async save(before,after){
