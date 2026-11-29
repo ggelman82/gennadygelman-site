@@ -31,3 +31,40 @@ export function validateContent(r) {
   if(r.date&&(!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!Number.isFinite(Date.parse(r.date))||new Date(r.date).toISOString().slice(0,10)!==r.date))throw Error('Invalid date.');
   return r;
 }
+
+const placeKey = name => name.toLowerCase();
+const validPlaceName = (name, max) => typeof name === 'string'
+  && name.trim() === name && name.length > 0 && name.length <= max
+  && !/[›\u0000-\u001f]/u.test(name);
+
+export function readPlaces(value) {
+  let rooms;
+  try { rooms = JSON.parse(value || '[]'); } catch { return []; }
+  if (!Array.isArray(rooms)) return [];
+  return rooms.filter(room => room && validPlaceName(room.name, 80)
+    && placeKey(room.name) !== 'online' && Array.isArray(room.spots))
+    .map(room => ({name: room.name, spots: room.spots.filter(spot => validPlaceName(spot, 120))}));
+}
+
+export function applyPlaceChange(rooms, {kind, room, spot = ''}) {
+  if (!validPlaceName(room, 80) || placeKey(room) === 'online'
+    || (spot && !validPlaceName(spot, 120))) {
+    throw Error('Use a room or spot name without the › symbol. Online is already built in.');
+  }
+  const next = rooms.map(entry => ({name: entry.name, spots: [...entry.spots]}));
+  const index = next.findIndex(entry => placeKey(entry.name) === placeKey(room));
+  if (kind === 'remove') {
+    if (index === -1) return next;
+    if (!spot) next.splice(index, 1);
+    else next[index].spots = next[index].spots.filter(name => placeKey(name) !== placeKey(spot));
+    return next;
+  }
+  if (kind !== 'add') throw Error('Unknown place change.');
+  const entry = next[index] || {name: room, spots: []};
+  if (index === -1) next.push(entry);
+  if (spot && !entry.spots.some(name => placeKey(name) === placeKey(spot))) {
+    entry.spots.push(spot);
+    entry.spots.sort((a, b) => a.localeCompare(b));
+  }
+  return next.sort((a, b) => a.name.localeCompare(b.name));
+}

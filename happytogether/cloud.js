@@ -2,19 +2,20 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-
 import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {getFirestore,collection,doc,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {firebaseConfig} from './firebase-config.js';
-import {actorFor,content,changesBetween,assertRevision,validateContent} from './model.js';
+import {actorFor,content,changesBetween,assertRevision,validateContent,applyPlaceChange,readPlaces} from './model.js?v=ea79dccd91da';
 
 // Live listeners are intentional: changes must appear on both household phones.
 // No persistent Firestore cache; logout removes records from the page.
-export function connect({onUser,onRecords,onStatus}) {
+export function connect({onUser,onRecords,onStatus,onPlaces}) {
   if(!firebaseConfig?.projectId)throw Error('The shared service is still being configured. Your preview has not been changed.');
   const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app,'household');
   const notes=collection(db,'households','gelman-kuhn','records');
-  let stop=null,actor=null,ready=false,epoch=0;
+  const placeDoc=onPlaces?doc(db,'households','gelman-kuhn','settings','places'):null;
+  let stop=null,stopPlaces=null,actor=null,ready=false,epoch=0;
   const display=(id,d)=>({...content(d),id,addedBy:d.addedBy,updatedBy:d.updatedBy,revision:d.revision,
     created:d.createdAt?.toDate().toISOString()||'',updated:d.updatedAt?.toDate().toISOString()||''});
   onAuthStateChanged(auth,async user=>{
-    const generation=++epoch;stop?.();stop=null;ready=false;actor=actorFor(user);onRecords([]);onUser(null);
+    const generation=++epoch;stop?.();stop=null;stopPlaces?.();stopPlaces=null;ready=false;actor=actorFor(user);onRecords([]);onUser(null);
     if(!user){onStatus('Sign in to your shared space.');return;}
     let token;
     try{token=await user.getIdTokenResult();}
@@ -32,8 +33,23 @@ export function connect({onUser,onRecords,onStatus}) {
       rows.sort((a,b)=>b.updated.localeCompare(a.updated));onRecords(rows);
       onStatus(ready?'Shared and up to date.':'Reconnecting. Saving is paused until you are online.');
     },()=>{ready=false;onRecords([]);onStatus('Could not load shared notes. Check your connection and account access.');});
+    if(placeDoc)stopPlaces=onSnapshot(placeDoc,{includeMetadataChanges:true},snapshot=>{
+      if(generation!==epoch||snapshot.metadata.hasPendingWrites||snapshot.metadata.fromCache)return;
+      onPlaces(readPlaces(snapshot.data()?.rooms));
+    },()=>{if(generation===epoch)onPlaces(null);});
   });
   return {
+    async changePlaces(change){
+      if(!auth.currentUser||!actor||!placeDoc)throw Error('Sign in before updating places.');
+      const generation=epoch;
+      await runTransaction(db,async tx=>{
+        const snapshot=await tx.get(placeDoc);
+        if(generation!==epoch)throw Error('Your account changed. Sign in again.');
+        const rooms=JSON.stringify(applyPlaceChange(readPlaces(snapshot.data()?.rooms),change));
+        if(rooms.length>24000)throw Error('Your shared list is full.');
+        tx.set(placeDoc,{rooms,updatedAt:serverTimestamp()});
+      });
+    },
     async assist(data){
       if(!auth.currentUser||!actor)throw Error('Sign in before using AI.');
       const generation=epoch;
