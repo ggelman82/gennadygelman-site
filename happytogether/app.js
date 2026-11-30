@@ -11,8 +11,7 @@ function filterRecords(records,type,author,query){return search(records.filter(r
 const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const stop=new Set('where what when how are is the a an our my we i it did do put have need needs to of for find show me something please remember this that and in on'.split(' '));
 function search(records,query){const words=norm(query).split(' ').filter(w=>w&&!stop.has(w));if(!words.length)return records.slice();return records.map(r=>{const hay=norm([r.title,r.body,r.location,r.threshold,r.link,LABELS[r.type],STATUSES[r.status]].join(' '));const hits=words.filter(w=>hay.includes(w)).length;return{r,hits};}).filter(x=>x.hits===words.length).map(x=>x.r);}
-function classify(text){if(/\b(out of|running low|restock|grocery|groceries|shopping list|last bottle|last can)\b/i.test(text))return'stock';if(/\b(next year|next april|garden|want to|plan to|planning to|remind|in april)\b/i.test(text))return'plan';if(/\b(tags|drawer|cupboard|shelf|tin|stored|keys|put .* in|in the .*box)\b/i.test(text))return'location';return'memory';}
-function suggested(text){const type=classify(text);let title=text.split(/[\n.!?]/)[0].trim().slice(0,100)||'Untitled note';if(type==='stock'){const m=text.match(/(?:out of|running low on|restock|need to buy)\s+(.+?)(?:[.!?]|$)/i);if(m)title=m[1].trim().slice(0,100);}return{type,title,body:text,location:'',threshold:'',status:type==='stock'&&/\b(out of|need to buy)\b/i.test(text)?'need':'check',date:'',link:'',photo:''};}
+function suggested(text,type){let title=text.split(/[\n.!?]/)[0].trim().slice(0,100)||'Untitled note';if(type==='stock'){const m=text.match(/(?:out of|running low on|restock|need to buy)\s+(.+?)(?:[.!?]|$)/i);if(m)title=m[1].trim().slice(0,100);}return{type,title,body:text,location:'',threshold:'',status:type==='stock'&&/\b(out of|need to buy)\b/i.test(text)?'need':'check',date:'',link:'',photo:''};}
 function gap(r,today){if(r.type==='plan'&&['done','someday'].includes(r.planStatus))return null;if(r.type==='location'&&!r.location.trim())return{question:'Where exactly is it?',detail:'Add the container, shelf, or room.',action:'Add location'};if(r.type==='memory'&&/textbook|website|access/i.test(r.body+' '+r.title)&&!r.link)return{question:'Keep the way back in.',detail:'Save the website link while you can find it.',action:'Add link'};if(r.type==='stock'&&!r.threshold)return{question:'When should you buy more?',detail:'A simple threshold beats counting everything.',action:'Set threshold'};if(r.type==='plan'&&r.date&&r.date<=today)return{question:'Time to revisit this.',detail:'Keep the idea, choose a next step, or move the date.',action:'Revisit'};return null;}
 function safeLink(value){if(!value)return'';try{const url=new URL(value);return['https:','http:'].includes(url.protocol)&&!url.username&&!url.password?url.href:null;}catch{return null;}}
 function validDate(v){return !v||(/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v);}
@@ -33,16 +32,79 @@ async function persist(next){
  catch(error){toast(error.message||'Could not save. Your draft is still open.');return false;}
  finally{saving=false;$('saveEntry').disabled=false;$('saveEntry').textContent='Save for us';}
 }
-function setMode(value){mode=value;$('rememberMode').setAttribute('aria-pressed',value==='remember');$('findMode').setAttribute('aria-pressed',value==='find');$('captureButton').textContent=value==='find'?'Find my notes':'Review & save';$('captureText').placeholder=value==='find'?'Where are Penny’s tags?':'Penny’s tags are in that tin…';$('photoButton').hidden=value==='find';$('captureHint').textContent=value==='find'?'Search by a name, place, or detail.':'Review the details before sharing.';}
-function setFilter(value){filter=value;query='';render();$('listHeading').scrollIntoView({behavior:'smooth',block:'start'});}
+const modeButtons = {remember:'rememberMode', find:'findMode', notes:'notesMode'};
+const capturePrompts = {
+ location:'What are you putting away, and where?',
+ stock:'What do you need to restock?',
+ plan:'What would you like to do?',
+ memory:'What would you like to remember?'
+};
+function setMode(value){
+ mode=value;
+ for(const [key,id] of Object.entries(modeButtons)){
+  $(id).setAttribute('aria-pressed',String(key===mode));
+ }
+ $('rememberPanel').hidden=mode!=='remember';
+ $('findPanel').hidden=mode!=='find';
+ $('notesPanel').hidden=mode==='remember'||(mode==='find'&&!query);
+ if(mode!=='find')query='';
+ render();
+}
+function setRememberType(type){
+ $('rememberType').value=type;
+ $('captureFields').hidden=!type;
+ $('captureText').placeholder=capturePrompts[type]||'';
+ for(const button of document.querySelectorAll('[data-note-type]')){
+  button.setAttribute('aria-pressed',String(button.dataset.noteType===type));
+ }
+}
+
+for(const [key,id] of Object.entries(modeButtons)){
+ $(id).onclick=()=>{
+  if(key==='notes'&&mode!=='notes')resetNoteFilters();
+  setMode(key);
+ };
+}
+for(const button of document.querySelectorAll('[data-note-type]')){
+ button.onclick=()=>setRememberType(button.dataset.noteType);
+}
+function resetNoteFilters(){
+ filter='all';
+ authorFilter='all';
+ $('placeFilter').value='';
+ $('placeSpotFilter').value='';
+}
+$('findForm').addEventListener('submit',event=>{
+ event.preventDefault();
+ const text=$('findText').value.trim();
+ if(!text){$('findText').focus();return;}
+ query=text;
+ resetNoteFilters();
+ setMode('find');
+});
+function capture(){
+ const type=$('rememberType').value;
+ if(!TYPES.includes(type))return;
+ const text=$('captureText').value.trim();
+ if(!text&&!pendingPhoto){
+  $('captureText').focus();
+  toast('Add a few words or a photo first.');
+  return;
+ }
+ const draft=suggested(text,type);
+ draft.photo=pendingPhoto;
+ if(!text)draft.title='Photo to remember';
+ openEditor(draft,true);
+}
+
+function setFilter(value){filter=value;render();$('listHeading').scrollIntoView({behavior:'smooth',block:'start'});}
 function render(){updatePlaceFilter();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===filter));document.querySelectorAll('[data-author]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.author===authorFilter));let found=filterRecords(records,filter,authorFilter,query).filter(matchesPlace);if(filter==='plan')found.sort((a,b)=>['planned','someday','done'].indexOf(a.planStatus||'planned')-['planned','someday','done'].indexOf(b.planStatus||'planned'));if(filter==='stock')found.sort((a,b)=>['need','low','check','have'].indexOf(a.status)-['need','low','check','have'].indexOf(b.status));$('recordCount').textContent=found.length+' '+(found.length===1?'note':'notes');$('listHeading').textContent=query?'Here’s what you saved':filter==='stock'?'Your restock list':filter==='plan'?'Make room for what’s next':'Our notes';$('searchNote').hidden=!query;if(query)$('searchNote').innerHTML='Matching saved notes for “'+esc(query)+'”. <button id="clearSearch">Clear search</button>';
-$('cards').innerHTML=found.length?found.map(r=>{const missing=gap(r,today());const detail=r.type==='location'&&r.location?r.location:r.body;return'<article class="card"><div class="tile '+r.type+'">'+svg(r.type)+'</div><div><h3>'+esc(r.title)+'</h3><p>'+esc(detail)+'</p>'+(r.type!=='location'&&r.location?'<p class="card-place">'+esc(r.location)+'</p>':'')+(r.type==='stock'&&r.threshold?'<p style="margin-top:6px">Restock when: '+esc(r.threshold)+'</p>':'')+(r.type==='plan'&&(r.planStatus||'planned')==='planned'&&r.date?'<p style="margin-top:6px">Revisit '+esc(r.date)+'</p>':'')+(r.photo?'<img src="'+esc(r.photo)+'" alt="Photo for '+esc(r.title)+'">':'')+'<div class="card-meta"><span class="badge '+(r.type==='stock'?r.status:missing?'missing':'')+'">'+esc(r.type==='stock'?STATUSES[r.status]:missing?(r.type==='plan'?'Ready to revisit':'One detail missing'):r.type==='plan'?PLAN_STATES[r.planStatus||'planned']:LABELS[r.type])+'</span><span class="author-label">Added by '+esc(authorName(r.addedBy))+'</span>'+(r.updatedBy&&r.updatedBy!=='unknown'&&r.updatedBy!==r.addedBy?'<span>Updated by '+esc(authorName(r.updatedBy))+'</span>':'')+'<span>'+esc(r.updated.slice(0,10))+'</span>'+(r.link?'<a href="'+esc(safeLink(r.link)||'#')+'" target="_blank" rel="noopener noreferrer">Open source</a>':'')+'</div>'+(r.type==='stock'?'<div class="card-actions">'+(r.status==='have'?'<button data-stock="'+esc(r.id)+'" data-state="need">Need more</button>':'<button data-stock="'+esc(r.id)+'" data-state="have">Bought it</button>')+'</div>':'')+(r.type==='plan'?'<div class="card-actions">'+((r.planStatus||'planned')==='planned'?'<button data-plan="'+esc(r.id)+'" data-state="done">Done</button><button data-plan="'+esc(r.id)+'" data-state="someday">Someday</button>':'<button data-plan="'+esc(r.id)+'" data-state="planned">Back on the list</button>')+'</div>':'')+'</div><button class="card-edit" data-edit="'+esc(r.id)+'" aria-label="Edit '+esc(r.title)+'">'+svg('edit')+'</button></article>';}).join(''):'<div class="empty"><strong>'+esc(authorFilter!=='all'?'No matching notes by '+authorName(authorFilter)+'.':query?'No matching note yet.':filter==='stock'?'Start with the things you always replace.':'Nothing here yet.')+'</strong>'+esc(authorFilter!=='all'?'Try Everyone, another category, or a different search.':query?'Try a name, object, or place. Missing information stays unknown.':filter==='stock'?'Tell us “We’re out of olive oil,” then set when you want to restock.':'Capture a note above and give it a home.')+'</div>';
+$('cards').innerHTML=found.length?found.map(r=>{const missing=gap(r,today());const detail=r.type==='location'&&r.location?r.location:r.body;return'<article class="card"><div class="tile '+r.type+'">'+svg(r.type)+'</div><div><h3>'+esc(r.title)+'</h3><p>'+esc(detail)+'</p>'+(r.type!=='location'&&r.location?'<p class="card-place">'+esc(r.location)+'</p>':'')+(r.type==='stock'&&r.threshold?'<p style="margin-top:6px">Restock when: '+esc(r.threshold)+'</p>':'')+(r.type==='plan'&&(r.planStatus||'planned')==='planned'&&r.date?'<p style="margin-top:6px">Revisit '+esc(r.date)+'</p>':'')+(r.photo?'<img src="'+esc(r.photo)+'" alt="Photo for '+esc(r.title)+'">':'')+'<div class="card-meta"><span class="badge '+(r.type==='stock'?r.status:missing?'missing':'')+'">'+esc(r.type==='stock'?STATUSES[r.status]:missing?(r.type==='plan'?'Ready to revisit':'One detail missing'):r.type==='plan'?PLAN_STATES[r.planStatus||'planned']:LABELS[r.type])+'</span><span class="author-label">Added by '+esc(authorName(r.addedBy))+'</span>'+(r.updatedBy&&r.updatedBy!=='unknown'&&r.updatedBy!==r.addedBy?'<span>Updated by '+esc(authorName(r.updatedBy))+'</span>':'')+'<span>'+esc(r.updated.slice(0,10))+'</span>'+(r.link?'<a href="'+esc(safeLink(r.link)||'#')+'" target="_blank" rel="noopener noreferrer">Open source</a>':'')+'</div>'+(r.type==='stock'?'<div class="card-actions">'+(r.status==='have'?'<button data-stock="'+esc(r.id)+'" data-state="need">Need more</button>':'<button data-stock="'+esc(r.id)+'" data-state="have">Bought it</button>')+'</div>':'')+(r.type==='plan'?'<div class="card-actions">'+((r.planStatus||'planned')==='planned'?'<button data-plan="'+esc(r.id)+'" data-state="done">Done</button><button data-plan="'+esc(r.id)+'" data-state="someday">Someday</button>':'<button data-plan="'+esc(r.id)+'" data-state="planned">Back on the list</button>')+'</div>':'')+'</div><button class="card-edit" data-edit="'+esc(r.id)+'" aria-label="Edit '+esc(r.title)+'">'+svg('edit')+'</button></article>';}).join(''):'<div class="empty"><strong>'+esc(authorFilter!=='all'?'No matching notes by '+authorName(authorFilter)+'.':query?'No matching note yet.':filter==='stock'?'Start with the things you always replace.':'Nothing here yet.')+'</strong>'+esc(authorFilter!=='all'?'Try Everyone, another category, or a different search.':query?'Try a name, object, or place. Missing information stays unknown.':filter==='stock'?'Tell us “We’re out of olive oil,” then set when you want to restock.':'Use Remember to add a note.')+'</div>';
 const gaps=filterRecords(records,filter,authorFilter,query).map(r=>({r,g:gap(r,today())})).filter(x=>x.g).slice(0,3);$('followUpPanel').hidden=!gaps.length;$('loopItems').innerHTML=gaps.length?gaps.map(({r,g})=>'<div class="loop-item"><strong>'+esc(r.title)+'</strong><p>'+esc(g.question)+' '+esc(g.detail)+'</p><button data-edit="'+esc(r.id)+'">'+esc(g.action)+'</button></div>').join(''):'<div class="loop-item"><strong>No open details in this view.</strong><p>Try Everyone to see follow-ups across the household.</p></div>';}
 function typeFields(){document.querySelectorAll('[data-fields]').forEach(el=>el.hidden=el.dataset.fields!==$('entryType').value);}
-function openEditor(r,isNew){$('entryPlanStatus').value=r.planStatus||'planned';$('entryPerson').value=currentPerson;$('personLabel').textContent=isNew?'Adding as':'Editing as';$('attributionInfo').hidden=isNew;$('attributionInfo').textContent='Originally added by '+authorName(r.addedBy)+'. Editing keeps the original author.';editingId=isNew?null:r.id;editingVersion=isNew?null:r.updated;draftPhoto=r.photo||'';$('editorTitle').textContent=isNew?'Make it easy to find again.':'Keep the details useful.';$('reviewHint').textContent=isNew?'Suggested filing, based on your words. Change anything.':'Update this record; its original capture date stays the same.';for(const [id,key] of Object.entries({entryType:'type',entryTitle:'title',entryBody:'body',entryLocation:'location',entryStatus:'status',entryThreshold:'threshold',entryDate:'date',entryLink:'link'}))$(id).value=r[key]||'';$('deleteEntry').hidden=isNew;$('cancelEntry').hidden=!isNew;$('editError').hidden=true;typeFields();showPhoto();$('editor').showModal();}
+function openEditor(r,isNew){$('entryPlanStatus').value=r.planStatus||'planned';$('entryPerson').value=currentPerson;$('personLabel').textContent=isNew?'Adding as':'Editing as';$('attributionInfo').hidden=isNew;$('attributionInfo').textContent='Originally added by '+authorName(r.addedBy)+'. Editing keeps the original author.';editingId=isNew?null:r.id;editingVersion=isNew?null:r.updated;draftPhoto=r.photo||'';$('editorTitle').textContent=isNew?'Make it easy to find again.':'Keep the details useful.';$('reviewHint').textContent=isNew?'Review the details before sharing.':'Update this record; its original capture date stays the same.';for(const [id,key] of Object.entries({entryType:'type',entryTitle:'title',entryBody:'body',entryLocation:'location',entryStatus:'status',entryThreshold:'threshold',entryDate:'date',entryLink:'link'}))$(id).value=r[key]||'';$('deleteEntry').hidden=isNew;$('cancelEntry').hidden=!isNew;$('editError').hidden=true;$('entryTypeField').hidden=isNew;typeFields();showPhoto();$('editor').showModal();}
 function showPhoto(){$('photoReview').hidden=!draftPhoto;if(draftPhoto)$('entryPhoto').src=draftPhoto;else $('entryPhoto').removeAttribute('src');}
 function clearCapture(){$('captureText').value='';pendingPhoto='';$('photoLabel').textContent='Photo';$('photoInput').value='';$('captureStatus').hidden=true;}
-function capture(){const text=$('captureText').value.trim();if(!text&&!pendingPhoto){$('captureText').focus();toast('Add a few words or a photo first.');return;}if(mode==='find'){query=text;filter='all';render();$('listHeading').scrollIntoView({behavior:'smooth',block:'start'});return;}const draft=suggested(text);draft.photo=pendingPhoto;if(!text)draft.title='Photo to remember';openEditor(draft,true);}
 $('editForm').addEventListener('submit',async event=>{event.preventDefault();const actor=requirePerson();if(!['gennady','lindsay'].includes(actor)){$('editError').textContent='Choose who is entering or editing this note.';$('editError').hidden=false;return;}const link=safeLink($('entryLink').value.trim());if(link===null){$('editError').textContent='Use a complete http or https website link.';$('editError').hidden=false;return;}const title=$('entryTitle').value.trim();if(!title||!validDate($('entryDate').value)){toast('Add a title and a valid date, if needed.');return;}const original=records.find(r=>r.id===editingId),now=new Date().toISOString();if(editingId&&(!original||original.updated!==editingVersion)){$('editError').textContent='This record changed in another device. Close and reopen it before saving.';$('editError').hidden=false;return;}const r={revision:original?.revision,id:original?.id||(globalThis.crypto?.randomUUID?.()||'note-'+Date.now()+'-'+Math.random().toString(16).slice(2)),type:$('entryType').value,title,body:$('entryBody').value.trim(),location:$('entryLocation').value.trim(),threshold:$('entryThreshold').value.trim(),status:$('entryStatus').value||'check',date:$('entryDate').value,link,photo:draftPhoto,planStatus:$('entryType').value==='plan'?$('entryPlanStatus').value:'planned',completedAt:$('entryType').value==='plan'&&$('entryPlanStatus').value==='done'?(original?.planStatus==='done'&&original.completedAt?original.completedAt:now):'',addedBy:original?(original.addedBy||'unknown'):actor,updatedBy:actor,created:original?.created||now,updated:now,source:original?.source||'Captured in Happy Together'};const duplicate=!original&&records.find(x=>norm(x.title)===norm(r.title)&&x.type===r.type);if(duplicate){$('editError').textContent='There’s already a record with this name. Close this form and edit it, or give this note a different name.';$('editError').hidden=false;return;}if(await persist(original?records.map(x=>x.id===r.id?r:x):[r,...records])){$('editor').close();if(!original)clearCapture();toast((original?'Updated':'Saved')+' for both of you: '+r.title,true);}});
 $('deleteEntry').onclick=async()=>{const r=records.find(x=>x.id===editingId);if(r&&confirm('Delete “'+r.title+'” from your shared space? This removes it from both phones.')){if(await persist(records.filter(x=>x.id!==r.id))){$('editor').close();toast('Deleted for both of you: '+r.title,true);}}};
 $('undoButton').onclick=async()=>{
@@ -52,9 +114,9 @@ $('undoButton').onclick=async()=>{
  finally{saving=false;$('undoButton').disabled=false;}
 };
 $('dismissToast').onclick=()=>$('toast').hidden=true;
-$('rememberMode').onclick=()=>setMode('remember');$('findMode').onclick=()=>setMode('find');$('captureButton').onclick=capture;$('captureText').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();capture();}});$('entryType').onchange=typeFields;
+$('captureButton').onclick=capture;$('captureText').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();capture();}});$('entryType').onchange=typeFields;
 for(const id of ['closeEditor','cancelEntry'])$(id).onclick=()=>$('editor').close();$('closeSettings').onclick=()=>$('settings').close();for(const id of ['settingsButton'])$(id).onclick=()=>$('settings').showModal();$('removePhoto').onclick=()=>{draftPhoto='';showPhoto();};
-document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.author){authorFilter=button.dataset.author;render();}if(button.dataset.tab)setFilter(button.dataset.tab);if(button.dataset.filter)setFilter(button.dataset.filter);if(button.dataset.prompt){setMode(button.dataset.mode||'remember');$('captureText').value=button.dataset.prompt;$('captureText').focus();if(mode==='find')capture();}if(button.dataset.edit){const r=records.find(x=>x.id===button.dataset.edit);if(r)openEditor(r,false);}if(button.dataset.plan){const actor=requirePerson();if(!actor)return;const r=records.find(x=>x.id===button.dataset.plan);if(r){const updated=setPlanState(r,button.dataset.state,actor,new Date().toISOString());if(await persist(records.map(x=>x.id===r.id?updated:x)))toast('Plan marked '+PLAN_STATES[updated.planStatus].toLowerCase()+'. Saved for both of you.',true);}}if(button.dataset.stock){const actor=requirePerson();if(!actor)return;const now=new Date().toISOString();if(await persist(records.map(r=>r.id===button.dataset.stock?{...r,status:button.dataset.state,updated:now,updatedBy:actor}:r)))toast('Restock status updated for both of you.',true);}if(button.id==='clearSearch'){query='';render();}});
+document.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.author){authorFilter=button.dataset.author;render();}if(button.dataset.tab)setFilter(button.dataset.tab);if(button.dataset.edit){const r=records.find(x=>x.id===button.dataset.edit);if(r)openEditor(r,false);}if(button.dataset.plan){const actor=requirePerson();if(!actor)return;const r=records.find(x=>x.id===button.dataset.plan);if(r){const updated=setPlanState(r,button.dataset.state,actor,new Date().toISOString());if(await persist(records.map(x=>x.id===r.id?updated:x)))toast('Plan marked '+PLAN_STATES[updated.planStatus].toLowerCase()+'. Saved for both of you.',true);}}if(button.dataset.stock){const actor=requirePerson();if(!actor)return;const now=new Date().toISOString();if(await persist(records.map(r=>r.id===button.dataset.stock?{...r,status:button.dataset.state,updated:now,updatedBy:actor}:r)))toast('Restock status updated for both of you.',true);}if(button.id==='clearSearch'){$('findText').value='';query='';setMode('find');}});
 $('photoButton').onclick=()=>$('photoInput').click();$('photoInput').onchange=async()=>{const file=$('photoInput').files[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000){toast('Choose a JPEG, PNG, or WebP photo under 10 MB.');return;}$('captureButton').disabled=true;const url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,1000/Math.max(img.width,img.height));const canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);pendingPhoto=canvas.toDataURL('image/jpeg',.78);if(pendingPhoto.length>600000){pendingPhoto=canvas.toDataURL('image/jpeg',.5);}if(pendingPhoto.length>600000){pendingPhoto='';throw Error('Photo too large');}$('photoLabel').textContent='Photo added';$('captureStatus').textContent='Photo attached. Add a name or a few words, then review and save.';$('captureStatus').hidden=false;}catch{toast('That photo could not be opened. Try a JPEG or PNG.');}finally{URL.revokeObjectURL(url);$('captureButton').disabled=false;}};
 const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;$('voiceCapability').textContent=Speech?'Browser dictation available':'Use your keyboard microphone';let dictationPrefix='';
 $('voiceButton').onclick=()=>{if(recording){recognizer?.stop();return;}if(!Speech){$('captureStatus').textContent='Voice dictation isn’t available in this browser. Tap the text box and use your phone keyboard’s microphone.';$('captureStatus').hidden=false;$('captureText').focus();return;}recognizer=new Speech();recognizer.lang='en-US';recognizer.continuous=false;recognizer.interimResults=true;dictationPrefix=$('captureText').value.trim();recognizer.onstart=()=>{recording=true;$('voiceButton').classList.add('recording');$('voiceLabel').textContent='Stop';$('voiceButton').setAttribute('aria-label','Stop dictation');$('captureStatus').textContent='Listening… Your browser handles speech recognition and may process audio online. Review the words before saving.';$('captureStatus').hidden=false;};recognizer.onresult=e=>{let text='';for(let i=0;i<e.results.length;i++)text+=e.results[i][0].transcript;$('captureText').value=((dictationPrefix?dictationPrefix+' ':'')+text).slice(0,6000);};recognizer.onerror=e=>{$('captureStatus').textContent=e.error==='not-allowed'?'Microphone access wasn’t granted. You can type or use your keyboard’s microphone.':'Dictation stopped. Check the words below, or use your keyboard’s microphone.';};recognizer.onend=()=>{recording=false;$('voiceButton').classList.remove('recording');$('voiceLabel').textContent='Speak';$('voiceButton').setAttribute('aria-label','Dictate a note');if($('captureStatus').textContent.startsWith('Listening'))$('captureStatus').textContent='Dictation finished. Check the words, then review and save.';};try{recognizer.start();}catch{recording=false;toast('Could not start dictation. Please use the text box.');}};
@@ -137,6 +199,8 @@ const placeSeparator=' › ';
 let roomCatalog=null;
 let roomWritePending=false,roomSession=0;
 const splitPlace=value=>value.split(placeSeparator);
+const spotOrder=new Intl.Collator('en',{numeric:true}).compare;
+const catalogSpots=room=>roomCatalog?.find(entry=>'room:'+entry.name===room)?.spots||[];
 const isOnline=value=>/^Online(?: › |$)/.test(value);
 const placeOptions=(options)=>options.map(([value,label])=>'<option value="'+esc(value)+'">'+esc(label)+'</option>').join('');
 function locationChoices(){
@@ -151,14 +215,31 @@ function updatePlaceFilter(){
  const choices=[['','Everywhere'],['online','Online'],...locationChoices().map(name=>['room:'+name,name])];
  control.innerHTML=placeOptions(choices);
  control.value=choices.some(([value])=>value===selected)?selected:'';
+ const spots=new Set(catalogSpots(control.value));
+ if(control.value.startsWith('room:')){
+  for(const {location} of records){
+   const [room,...detail]=splitPlace(location||'');
+   if(room===control.value.slice(5)&&detail.length)spots.add(detail.join(placeSeparator));
+  }
+ }
+ const spotFilter=$('placeSpotFilter'),selectedSpot=spotFilter.value;
+ $('placeSpotFilterField').hidden=!spots.size;
+ spotFilter.innerHTML=placeOptions([['','All spots'],...[...spots].sort(spotOrder).map(name=>[name,name])]);
+ spotFilter.value=spots.has(selectedSpot)?selectedSpot:'';
 }
 function matchesPlace(record){
  const selected=$('placeFilter').value;
  if(!selected)return true;
  if(selected==='online')return isOnline(record.location||'');
- return !isOnline(record.location||'')&&splitPlace(record.location||'')[0]===selected.slice(5);
+ const [room,...detail]=splitPlace(record.location||'');
+ const spot=$('placeSpotFilter').value;
+ return room===selected.slice(5)&&(!spot||detail.join(placeSeparator)===spot);
 }
-$('placeFilter').onchange=render;
+$('placeFilter').onchange=()=>{
+ $('placeSpotFilter').value='';
+ render();
+};
+$('placeSpotFilter').onchange=render;
 function refreshRoomPicker(){
  const current=$('noteRoom').value;
  const rooms=locationChoices();
@@ -169,10 +250,10 @@ function refreshRoomPicker(){
 function refreshSpotPicker(selected=''){
  const room=$('noteRoom').value;
  const physical=room.startsWith('room:');
- $('noteSpotField').hidden=!physical;
  $('noteSiteField').hidden=room!=='online';
- const spots=roomCatalog?.find(entry=>'room:'+entry.name===room)?.spots.slice()||[];
+ const spots=[...catalogSpots(room)].sort(spotOrder);
  if(selected&&!spots.includes(selected))spots.push(selected);
+ $('noteSpotField').hidden=!physical||!spots.length;
  $('noteSpot').innerHTML=placeOptions([['','Whole room'],...spots.map(name=>[name,name])]);
  $('noteSpot').value=selected;
 }
@@ -209,6 +290,7 @@ function renderPlaceManager(){
  const catalog=roomCatalog||[];
  $('knownRooms').innerHTML=placeOptions(catalog.map(room=>[room.name,room.name]));
  $('savePlace').disabled=roomWritePending||!roomCatalog;
+ $('importPlaces').disabled=roomWritePending||!roomCatalog;
  $('placeList').innerHTML=catalog.length?catalog.map((room,index)=>
   '<section class="catalog-room"><div><strong>'+esc(room.name)+'</strong><button type="button" class="plain" data-remove-room="'+index+'">Remove room</button></div>'+
   room.spots.map((spot,spotIndex)=>'<div class="catalog-spot"><span>'+esc(spot)+'</span><button type="button" class="plain" data-remove-room="'+index+'" data-remove-spot="'+spotIndex+'" aria-label="Remove '+esc(spot)+'">Remove</button></div>').join('')+'</section>'
@@ -225,26 +307,42 @@ function receiveRoomCatalog(catalog){
  renderPlaceManager();
  render();
 }
-async function changeRoomCatalog(change){
+async function saveRoomCatalog(save,onSaved){
  if(roomWritePending||!cloud||!currentPerson)return;
  const session=roomSession;
  roomWritePending=true;
  $('placeStatus').textContent='Saving…';
  renderPlaceManager();
  try{
-  await cloud.changePlaces(change);
+  await save();
   if(session!==roomSession)return;
   $('placeStatus').textContent='Shared with both of you.';
-  if(change.kind==='add'){
-   $('roomName').value=change.room;
-   $('spotName').value='';
-  }
+  onSaved?.();
  }catch(error){
   if(session===roomSession)$('placeStatus').textContent=error.message||'Could not save your places.';
  }finally{
   if(session===roomSession){roomWritePending=false;renderPlaceManager();}
  }
 }
+function changeRoomCatalog(change){
+ return saveRoomCatalog(()=>cloud.changePlaces(change),()=>{
+  if(change.kind!=='add')return;
+  $('roomName').value=change.room;
+  $('spotName').value='';
+ });
+}
+$('importPlaces').onclick=()=>$('placesFile').click();
+$('placesFile').onchange=()=>{
+ const file=$('placesFile').files[0];
+ $('placesFile').value='';
+ if(!file)return;
+ const session=roomSession;
+ void saveRoomCatalog(async()=>{
+  if(file.size>128000)throw Error('This rooms and spots file is too large.');
+  const value=await file.text();
+  if(session===roomSession)await cloud.importPlaces(value);
+ });
+};
 $('managePlaces').onclick=()=>{$('placeStatus').textContent='';renderPlaceManager();$('placeManager').showModal();};
 $('closePlaces').onclick=()=>$('placeManager').close();
 $('placeForm').onsubmit=event=>{
@@ -265,6 +363,7 @@ function resetPlaces(){
  roomWritePending=false;
  roomCatalog=null;
  $('placeFilter').value='';
+ $('placeSpotFilter').value='';
  $('placeManager').close();
  $('placeForm').reset();
  $('placeStatus').textContent='';
@@ -275,11 +374,11 @@ function showAccount(user){
  currentPerson=user?.actor||null;records=[];undoState=null;render();
  $('household').hidden=!user;$('authGate').hidden=!!user;$('settingsButton').hidden=!user;
  $('signedInName').textContent=user?'Signed in as '+authorName(user.actor):'';
- if(!user){resetPlaces();resetAssistance();recognizer?.abort();recording=false;$('editor').close();$('settings').close();clearCapture();draftPhoto='';$('entryPhoto').removeAttribute('src');$('editForm').reset();$('toast').hidden=true;}
+ if(!user){resetPlaces();resetAssistance();setRememberType('');$('findText').value='';resetNoteFilters();setMode('remember');recognizer?.abort();recording=false;$('editor').close();$('settings').close();clearCapture();draftPhoto='';$('entryPhoto').removeAttribute('src');$('editForm').reset();$('toast').hidden=true;}
 }
 showAccount(null);
 $('loginButton').onclick=async()=>{try{if(!cloud)throw Error('Shared service is not connected yet.');await cloud.login();}catch(e){$('authStatus').textContent=e.code==='auth/popup-blocked'?'Allow the Google sign-in popup, then try again.':e.message||'Sign-in did not complete. Try again.';}};
 $('signOutButton').onclick=async()=>{try{await cloud.logout();}catch{toast('Could not sign out. Try again.');}};
-import('./cloud.js?v=2d250181ed14').then(({connect})=>{cloud=connect({onUser:showAccount,onPlaces:receiveRoomCatalog,onRecords:rows=>{records=rows;render();},onStatus:message=>{$('syncStatus').textContent=message;$('syncStatus').dataset.state=message==='Shared and up to date.'?'ready':'notice';$('authStatus').textContent=message;}});$('loginButton').disabled=false;}).catch(error=>{$('authStatus').textContent=error.message||'The shared service could not load. Please reconnect and reload.';});
+import('./cloud.js?v=91b5b146473b').then(({connect})=>{cloud=connect({onUser:showAccount,onPlaces:receiveRoomCatalog,onRecords:rows=>{records=rows;render();},onStatus:message=>{$('syncStatus').textContent=message;$('syncStatus').dataset.state=message==='Shared and up to date.'?'ready':'notice';$('authStatus').textContent=message;}});$('loginButton').disabled=false;}).catch(error=>{$('authStatus').textContent=error.message||'The shared service could not load. Please reconnect and reload.';});
 render();
 })();

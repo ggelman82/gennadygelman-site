@@ -33,6 +33,7 @@ export function validateContent(r) {
 }
 
 const placeKey = name => name.toLowerCase();
+const placeOrder = new Intl.Collator('en', {numeric:true}).compare;
 const validPlaceName = (name, max) => typeof name === 'string'
   && name.trim() === name && name.length > 0 && name.length <= max
   && !/[›\u0000-\u001f]/u.test(name);
@@ -46,25 +47,47 @@ export function readPlaces(value) {
     .map(room => ({name: room.name, spots: room.spots.filter(spot => validPlaceName(spot, 120))}));
 }
 
+export function mergePlaces(rooms, additions) {
+  const next = new Map(rooms.map(({name, spots}) => [placeKey(name), {name, spots:[...spots]}]));
+  for (const {name, spots} of additions) {
+    const key = placeKey(name);
+    const room = next.get(key) || {name, spots:[]};
+    const known = new Set(room.spots.map(placeKey));
+    for (const spot of spots) {
+      if (known.has(placeKey(spot))) continue;
+      room.spots.push(spot);
+      known.add(placeKey(spot));
+    }
+    room.spots.sort(placeOrder);
+    next.set(key, room);
+  }
+  return [...next.values()].sort((a, b) => placeOrder(a.name, b.name));
+}
+
+export function parsePlaceImport(value) {
+  const error = 'Choose a valid rooms and spots JSON file.';
+  let rooms;
+  try { rooms = JSON.parse(value); } catch { throw Error(error); }
+  if (!Array.isArray(rooms) || !rooms.length || !rooms.every(room => room
+    && validPlaceName(room.name, 80) && placeKey(room.name) !== 'online'
+    && Array.isArray(room.spots) && room.spots.every(spot => validPlaceName(spot, 120)))) {
+    throw Error(error);
+  }
+  return rooms;
+}
+
 export function applyPlaceChange(rooms, {kind, room, spot = ''}) {
   if (!validPlaceName(room, 80) || placeKey(room) === 'online'
     || (spot && !validPlaceName(spot, 120))) {
     throw Error('Use a room or spot name without the › symbol. Online is already built in.');
   }
-  const next = rooms.map(entry => ({name: entry.name, spots: [...entry.spots]}));
-  const index = next.findIndex(entry => placeKey(entry.name) === placeKey(room));
-  if (kind === 'remove') {
-    if (index === -1) return next;
-    if (!spot) next.splice(index, 1);
-    else next[index].spots = next[index].spots.filter(name => placeKey(name) !== placeKey(spot));
-    return next;
-  }
-  if (kind !== 'add') throw Error('Unknown place change.');
-  const entry = next[index] || {name: room, spots: []};
-  if (index === -1) next.push(entry);
-  if (spot && !entry.spots.some(name => placeKey(name) === placeKey(spot))) {
-    entry.spots.push(spot);
-    entry.spots.sort((a, b) => a.localeCompare(b));
-  }
-  return next.sort((a, b) => a.name.localeCompare(b.name));
+  if (kind === 'add') return mergePlaces(rooms, [{name:room, spots:spot ? [spot] : []}]);
+  if (kind !== 'remove') throw Error('Unknown place change.');
+  return rooms.filter(entry => spot || placeKey(entry.name) !== placeKey(room))
+    .map(({name, spots}) => ({
+      name,
+      spots:placeKey(name) === placeKey(room)
+        ? spots.filter(value => placeKey(value) !== placeKey(spot))
+        : [...spots]
+    }));
 }

@@ -2,7 +2,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-
 import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {getFirestore,collection,doc,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {firebaseConfig} from './firebase-config.js';
-import {actorFor,content,changesBetween,assertRevision,validateContent,applyPlaceChange,readPlaces} from './model.js?v=ea79dccd91da';
+import {actorFor,content,changesBetween,assertRevision,validateContent,applyPlaceChange,readPlaces,mergePlaces,parsePlaceImport} from './model.js?v=455ca0ca68a2';
 
 // Live listeners are intentional: changes must appear on both household phones.
 // No persistent Firestore cache; logout removes records from the page.
@@ -38,17 +38,24 @@ export function connect({onUser,onRecords,onStatus,onPlaces}) {
       onPlaces(readPlaces(snapshot.data()?.rooms));
     },()=>{if(generation===epoch)onPlaces(null);});
   });
+  async function updatePlaces(update) {
+    if(!auth.currentUser||!actor||!placeDoc)throw Error('Sign in before updating places.');
+    const generation=epoch;
+    await runTransaction(db,async tx=>{
+      const snapshot=await tx.get(placeDoc);
+      if(generation!==epoch)throw Error('Your account changed. Sign in again.');
+      const rooms=JSON.stringify(update(readPlaces(snapshot.data()?.rooms)));
+      if(rooms.length>24000)throw Error('Your shared list is full.');
+      tx.set(placeDoc,{rooms,updatedAt:serverTimestamp()});
+    });
+  }
   return {
-    async changePlaces(change){
-      if(!auth.currentUser||!actor||!placeDoc)throw Error('Sign in before updating places.');
-      const generation=epoch;
-      await runTransaction(db,async tx=>{
-        const snapshot=await tx.get(placeDoc);
-        if(generation!==epoch)throw Error('Your account changed. Sign in again.');
-        const rooms=JSON.stringify(applyPlaceChange(readPlaces(snapshot.data()?.rooms),change));
-        if(rooms.length>24000)throw Error('Your shared list is full.');
-        tx.set(placeDoc,{rooms,updatedAt:serverTimestamp()});
-      });
+    changePlaces(change){
+      return updatePlaces(rooms=>applyPlaceChange(rooms,change));
+    },
+    importPlaces(value){
+      const additions=parsePlaceImport(value);
+      return updatePlaces(rooms=>mergePlaces(rooms,additions));
     },
     async assist(data){
       if(!auth.currentUser||!actor)throw Error('Sign in before using AI.');
