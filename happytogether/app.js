@@ -148,6 +148,42 @@ const capturePrompts = {
  plan:'What would you like to do?',
  memory:'What would you like to remember?'
 };
+const restockPriority = ['need','low','check','have'];
+const compareRestockText = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}).compare;
+
+function restockList(items,sort,emptyMessage){
+ if(!items.length)return '<p class="restock-empty">'+esc(emptyMessage)+'</p>';
+ const sorted=[...items].sort((a,b)=>{
+  if(sort==='location'){
+   const byLocation=Number(!a.location)-Number(!b.location)||compareRestockText(a.location,b.location);
+   if(byLocation)return byLocation;
+  }
+  if(sort==='status'){
+   const byStatus=restockPriority.indexOf(a.status)-restockPriority.indexOf(b.status);
+   if(byStatus)return byStatus;
+  }
+  return compareRestockText(a.title,b.title);
+ });
+ return '<ul class="restock-list">'+sorted.map(item=>{
+  const location=item.location?'<span class="restock-location">'+esc(item.location)+'</span>':'';
+  const inStock=item.status==='have';
+  const action=inStock?'Need more':'Bought it';
+  return '<li><div class="restock-item"><button type="button" class="restock-name" data-edit="'+esc(item.id)+'" aria-label="Edit '+esc(item.title)+'">'+esc(item.title)+'</button>'+location+'</div>'+
+   '<span class="restock-status" data-level="'+esc(item.status)+'">'+esc(STATUSES[item.status])+'</span>'+
+   '<button type="button" class="plain restock-action" data-stock="'+esc(item.id)+'" data-state="'+(inStock?'need':'have')+'" aria-label="'+action+': '+esc(item.title)+'">'+action+'</button></li>';
+ }).join('')+'</ul>';
+}
+
+function renderDueRestock(){
+ const panel=$('dueRestock');
+ panel.hidden=mode!=='remember'||$('rememberType').value!=='stock';
+ if(panel.hidden)return;
+ const due=records.filter(item=>item.type==='stock'&&(item.status==='need'||item.status==='low'));
+ $('dueRestockItems').innerHTML=restockList(due,'status','Nothing is due for restock.');
+}
+
+$('restockSort').onchange=render;
+
 function setMode(value){
  mode=value;
  for(const [key,id] of Object.entries(modeButtons)){
@@ -168,6 +204,7 @@ function setRememberType(type){
  for(const button of document.querySelectorAll('[data-note-type]')){
   button.setAttribute('aria-pressed',String(button.dataset.noteType===type));
  }
+ renderDueRestock();
 }
 
 for(const [key,id] of Object.entries(modeButtons)){
@@ -211,9 +248,9 @@ function capture(){
 }
 
 function setFilter(value){filter=value;render();$('listHeading').scrollIntoView({behavior:'smooth',block:'start'});}
-function render(){updatePlaceFilter();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===filter));document.querySelectorAll('[data-author]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.author===authorFilter));let found=filterRecords(records,filter,authorFilter,query).filter(matchesPlace);if(filter==='plan')found.sort((a,b)=>['planned','someday','done'].indexOf(a.planStatus||'planned')-['planned','someday','done'].indexOf(b.planStatus||'planned'));if(filter==='stock')found.sort((a,b)=>['need','low','check','have'].indexOf(a.status)-['need','low','check','have'].indexOf(b.status));$('recordCount').textContent=found.length+' '+(found.length===1?'note':'notes');$('listHeading').textContent=query?'Here’s what you saved':filter==='stock'?'Your restock list':filter==='plan'?'Make room for what’s next':'Our notes';$('searchNote').hidden=!query;if(query)$('searchNote').innerHTML='Matching saved notes for “'+esc(query)+'”. <button id="clearSearch">Clear search</button>';
-$('cards').innerHTML=found.length?found.map(r=>{const missing=gap(r,today());const detail=r.type==='location'&&r.location?r.location:r.body;return'<article class="card"><div class="tile '+r.type+'">'+svg(r.type)+'</div><div><h3>'+esc(r.title)+'</h3><p>'+esc(detail)+'</p>'+(r.type!=='location'&&r.location?'<p class="card-place">'+esc(r.location)+'</p>':'')+(r.type==='stock'&&r.threshold?'<p style="margin-top:6px">Restock when: '+esc(r.threshold)+'</p>':'')+(r.type==='plan'?planCardDetails(r):'')+(r.photo?'<img src="'+esc(r.photo)+'" alt="Photo for '+esc(r.title)+'">':'')+'<div class="card-meta"><span class="badge '+(r.type==='stock'?r.status:missing?'missing':'')+'">'+esc(r.type==='stock'?STATUSES[r.status]:missing?(r.type==='plan'?'Ready to revisit':'One detail missing'):r.type==='plan'?PLAN_STATES[r.planStatus||'planned']:LABELS[r.type])+'</span><span class="author-label">Added by '+esc(authorName(r.addedBy))+'</span>'+(r.updatedBy&&r.updatedBy!=='unknown'&&r.updatedBy!==r.addedBy?'<span>Updated by '+esc(authorName(r.updatedBy))+'</span>':'')+'<span>'+esc(r.updated.slice(0,10))+'</span>'+(r.link?'<a href="'+esc(safeLink(r.link)||'#')+'" target="_blank" rel="noopener noreferrer">Open source</a>':'')+'</div>'+(r.type==='stock'?'<div class="card-actions">'+(r.status==='have'?'<button data-stock="'+esc(r.id)+'" data-state="need">Need more</button>':'<button data-stock="'+esc(r.id)+'" data-state="have">Bought it</button>')+'</div>':'')+(r.type==='plan'?'<div class="card-actions">'+((r.planStatus||'planned')==='planned'?'<button data-plan="'+esc(r.id)+'" data-state="done">Done</button><button data-plan="'+esc(r.id)+'" data-state="someday">Someday</button>':'<button data-plan="'+esc(r.id)+'" data-state="planned">Back on the list</button>')+'</div>':'')+'</div><button class="card-edit" data-edit="'+esc(r.id)+'" aria-label="Edit '+esc(r.title)+'">'+svg('edit')+'</button></article>';}).join(''):'<div class="empty"><strong>'+esc(authorFilter!=='all'?'No matching notes by '+authorName(authorFilter)+'.':query?'No matching note yet.':filter==='stock'?'Start with the things you always replace.':'Nothing here yet.')+'</strong>'+esc(authorFilter!=='all'?'Try Everyone, another category, or a different search.':query?'Try a name, object, or place. Missing information stays unknown.':filter==='stock'?'Tell us “We’re out of olive oil,” then set when you want to restock.':'Use Remember to add a note.')+'</div>';
-const gaps=filterRecords(records,filter,authorFilter,query).filter(matchesPlace).map(r=>({r,g:gap(r,today())})).filter(x=>x.g).slice(0,3);$('followUpPanel').hidden=!gaps.length;$('loopItems').innerHTML=gaps.length?gaps.map(({r,g})=>'<div class="loop-item"><strong>'+esc(r.title)+'</strong><p>'+esc(g.question)+' '+esc(g.detail)+'</p><button data-edit="'+esc(r.id)+'">'+esc(g.action)+'</button></div>').join(''):'<div class="loop-item"><strong>No open details in this view.</strong><p>Try Everyone to see follow-ups across the household.</p></div>';}
+function render(){renderDueRestock();updatePlaceFilter();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===filter));document.querySelectorAll('[data-author]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.author===authorFilter));let found=filterRecords(records,filter,authorFilter,query).filter(matchesPlace);if(filter==='plan')found.sort((a,b)=>['planned','someday','done'].indexOf(a.planStatus||'planned')-['planned','someday','done'].indexOf(b.planStatus||'planned'));const showRestockList=mode==='notes'&&filter==='stock';$('restockSortField').hidden=!showRestockList;if(filter==='stock'&&!showRestockList)found.sort((a,b)=>restockPriority.indexOf(a.status)-restockPriority.indexOf(b.status));$('recordCount').textContent=found.length+' '+(found.length===1?'note':'notes');$('listHeading').textContent=query?'Here’s what you saved':filter==='stock'?'Your restock list':filter==='plan'?'Make room for what’s next':'Our notes';$('searchNote').hidden=!query;if(query)$('searchNote').innerHTML='Matching saved notes for “'+esc(query)+'”. <button id="clearSearch">Clear search</button>';
+$('cards').innerHTML=showRestockList?restockList(found,$('restockSort').value||'status','No matching restock items.'):found.length?found.map(r=>{const missing=gap(r,today());const detail=r.type==='location'&&r.location?r.location:r.body;return'<article class="card"><div class="tile '+r.type+'">'+svg(r.type)+'</div><div><h3>'+esc(r.title)+'</h3><p>'+esc(detail)+'</p>'+(r.type!=='location'&&r.location?'<p class="card-place">'+esc(r.location)+'</p>':'')+(r.type==='stock'&&r.threshold?'<p style="margin-top:6px">Restock when: '+esc(r.threshold)+'</p>':'')+(r.type==='plan'?planCardDetails(r):'')+(r.photo?'<img src="'+esc(r.photo)+'" alt="Photo for '+esc(r.title)+'">':'')+'<div class="card-meta"><span class="badge '+(r.type==='stock'?r.status:missing?'missing':'')+'">'+esc(r.type==='stock'?STATUSES[r.status]:missing?(r.type==='plan'?'Ready to revisit':'One detail missing'):r.type==='plan'?PLAN_STATES[r.planStatus||'planned']:LABELS[r.type])+'</span><span class="author-label">Added by '+esc(authorName(r.addedBy))+'</span>'+(r.updatedBy&&r.updatedBy!=='unknown'&&r.updatedBy!==r.addedBy?'<span>Updated by '+esc(authorName(r.updatedBy))+'</span>':'')+'<span>'+esc(r.updated.slice(0,10))+'</span>'+(r.link?'<a href="'+esc(safeLink(r.link)||'#')+'" target="_blank" rel="noopener noreferrer">Open source</a>':'')+'</div>'+(r.type==='stock'?'<div class="card-actions">'+(r.status==='have'?'<button data-stock="'+esc(r.id)+'" data-state="need">Need more</button>':'<button data-stock="'+esc(r.id)+'" data-state="have">Bought it</button>')+'</div>':'')+(r.type==='plan'?'<div class="card-actions">'+((r.planStatus||'planned')==='planned'?'<button data-plan="'+esc(r.id)+'" data-state="done">Done</button><button data-plan="'+esc(r.id)+'" data-state="someday">Someday</button>':'<button data-plan="'+esc(r.id)+'" data-state="planned">Back on the list</button>')+'</div>':'')+'</div><button class="card-edit" data-edit="'+esc(r.id)+'" aria-label="Edit '+esc(r.title)+'">'+svg('edit')+'</button></article>';}).join(''):'<div class="empty"><strong>'+esc(authorFilter!=='all'?'No matching notes by '+authorName(authorFilter)+'.':query?'No matching note yet.':filter==='stock'?'Start with the things you always replace.':'Nothing here yet.')+'</strong>'+esc(authorFilter!=='all'?'Try Everyone, another category, or a different search.':query?'Try a name, object, or place. Missing information stays unknown.':filter==='stock'?'Tell us “We’re out of olive oil,” then set when you want to restock.':'Use Remember to add a note.')+'</div>';
+const gaps=filterRecords(records,filter,authorFilter,query).filter(matchesPlace).map(r=>({r,g:gap(r,today())})).filter(x=>x.g).slice(0,3);$('followUpPanel').hidden=showRestockList||!gaps.length;$('loopItems').innerHTML=gaps.length?gaps.map(({r,g})=>'<div class="loop-item"><strong>'+esc(r.title)+'</strong><p>'+esc(g.question)+' '+esc(g.detail)+'</p><button data-edit="'+esc(r.id)+'">'+esc(g.action)+'</button></div>').join(''):'<div class="loop-item"><strong>No open details in this view.</strong><p>Try Everyone to see follow-ups across the household.</p></div>';}
 function typeFields(){$('entryTitleLabel').textContent=$('entryType').value==='location'?'Item':'Title';document.querySelectorAll('[data-fields]').forEach(el=>el.hidden=!el.dataset.fields.split(' ').includes($('entryType').value));}
 function openEditor(r,isNew){$('entryPlanStatus').value=r.planStatus||(isNew?'someday':'planned');const event=planEvent(r);$('entryEventDate').value=event?.date||'';$('entryEventTime').value=event?.time||'';$('entryVenue').value=r.type==='plan'?r.location||'':'';$('entryPerson').value=currentPerson;$('personLabel').textContent=isNew?'Adding as':'Editing as';$('attributionInfo').hidden=isNew;$('attributionInfo').textContent='Originally added by '+authorName(r.addedBy)+'. Editing keeps the original author.';editingId=isNew?null:r.id;editingVersion=isNew?null:r.updated;draftPhoto=r.photo||'';$('editorTitle').textContent=isNew?'Make it easy to find again.':'Keep the details useful.';$('reviewHint').textContent=isNew?'Review the details before sharing.':'Update this record; its original capture date stays the same.';for(const [id,key] of Object.entries({entryType:'type',entryTitle:'title',entryBody:'body',entryLocation:'location',entryStatus:'status',entryThreshold:'threshold',entryDate:'date',entryLink:'link'}))$(id).value=r[key]||'';$('deleteEntry').hidden=isNew;$('cancelEntry').hidden=!isNew;$('editError').hidden=true;$('entryTypeField').hidden=isNew;typeFields();showPhoto();$('editor').showModal();}
 function showPhoto(){$('photoReview').hidden=!draftPhoto;if(draftPhoto)$('entryPhoto').src=draftPhoto;else $('entryPhoto').removeAttribute('src');}
