@@ -6,7 +6,50 @@ const PLAN_STATES={planned:'On the list',done:'Done',someday:'Someday'};
 function setPlanState(r,state,actor,now){if(r.type!=='plan'||!Object.hasOwn(PLAN_STATES,state)||!['gennady','lindsay'].includes(actor))throw Error('Invalid plan update');return{...r,planStatus:state,completedAt:state==='done'?(r.planStatus==='done'&&r.completedAt?r.completedAt:now):'',updatedBy:actor,updated:now};}
 const PEOPLE={gennady:'Gennady',lindsay:'Lindsay',unknown:'Unattributed'},PERSON_KEY='together.preview.person.v1';
 const authorName=id=>PEOPLE[id]||PEOPLE.unknown;
-function filterRecords(records,type,author,query){return search(records.filter(r=>(type==='all'||r.type===type)&&(author==='all'||(r.addedBy||'unknown')===author)),query);}
+const floorPlanSource = 'Happy Together floor plan v1';
+const isFloorPlan = record => record.type==='memory'&&record.source===floorPlanSource;
+const floorPlanRecord = () => records.find(isFloorPlan);
+const normalizedRoom = name => name.toLowerCase().replaceAll('’',"'");
+
+function parseFloorPlanRooms(body){
+ const rooms=JSON.parse(body);
+ if(!Array.isArray(rooms)||!rooms.length||rooms.length>40||
+  !rooms.every(room=>Array.isArray(room)&&room.length===3&&
+   typeof room[0]==='string'&&room[0].length>0&&room[0].length<=80&&
+   room.slice(1).every(value=>Number.isFinite(value)&&value>=0&&value<=100))){
+  throw Error('Invalid floor plan room positions.');
+ }
+ return rooms;
+}
+
+function showFloorPlan(){
+ const record=floorPlanRecord();
+ $('floorPlanCanvas').hidden=!record;
+ $('floorPlanUploadField').hidden=!!record;
+ $('floorPlanHint').textContent=record?'Tap a room to search its notes.':'Add a floor plan file to share it with the household.';
+ $('floorPlanRooms').innerHTML='';
+ if(!record){
+  $('floorPlanImage').removeAttribute('src');
+  return;
+ }
+ $('floorPlanImage').src=record.photo;
+ const names = new Map(locationChoices().map(name=>[normalizedRoom(name),name]));
+ const selected = $('placeFilter').value;
+ let rooms;
+ try{rooms=parseFloorPlanRooms(record.body);}
+ catch{
+  $('floorPlanHint').textContent='The saved floor plan has invalid room positions.';
+  return;
+ }
+ $('floorPlanRooms').innerHTML=rooms.flatMap(([label,x,y])=>{
+  const room=names.get(normalizedRoom(label));
+  if(!room)return [];
+  return '<button type="button" data-floor-room="'+esc(room)+'" aria-label="'+esc(room)+'" title="'+esc(room)+'" aria-pressed="'+(selected==='room:'+room)+'" style="left:'+x+'%;top:'+y+'%"><span aria-hidden="true"></span></button>';
+ }).join('');
+}
+
+
+function filterRecords(records,type,author,query){return search(records.filter(r=>!isFloorPlan(r)&&(type==='all'||r.type===type)&&(author==='all'||(r.addedBy||'unknown')===author)),query);}
 
 const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const stop=new Set('where what when how are is the a an our my we i it did do put have need needs to of for find show me something please remember this that and in on'.split(' '));
@@ -112,8 +155,11 @@ function setMode(value){
  }
  $('rememberPanel').hidden=mode!=='remember';
  $('findPanel').hidden=mode!=='find';
- $('notesPanel').hidden=mode==='remember'||(mode==='find'&&!query);
+ $('placeBrowse').hidden=mode==='remember';
+ $('openFloorPlan').hidden=mode!=='find';
+ $('managePlaces').hidden=mode!=='notes';
  if(mode!=='find')query='';
+ $('notesPanel').hidden=mode==='remember'||(mode==='find'&&!query&&!$('placeFilter').value);
  render();
 }
 function setRememberType(type){
@@ -127,7 +173,7 @@ function setRememberType(type){
 
 for(const [key,id] of Object.entries(modeButtons)){
  $(id).onclick=()=>{
-  if(key==='notes'&&mode!=='notes')resetNoteFilters();
+  if(key!==mode&&key!=='remember')resetNoteFilters();
   setMode(key);
  };
 }
@@ -140,13 +186,15 @@ function resetNoteFilters(){
  $('placeFilter').value='';
  $('placeSpotFilter').value='';
 }
+function runFind(){
+ query=$('findText').value.trim();
+ filter='all';
+ authorFilter='all';
+ setMode('find');
+}
 $('findForm').addEventListener('submit',event=>{
  event.preventDefault();
- const text=$('findText').value.trim();
- if(!text){$('findText').focus();return;}
- query=text;
- resetNoteFilters();
- setMode('find');
+ runFind();
 });
 function capture(){
  const type=$('rememberType').value;
@@ -166,7 +214,7 @@ function capture(){
 function setFilter(value){filter=value;render();$('listHeading').scrollIntoView({behavior:'smooth',block:'start'});}
 function render(){updatePlaceFilter();document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===filter));document.querySelectorAll('[data-author]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.author===authorFilter));let found=filterRecords(records,filter,authorFilter,query).filter(matchesPlace);if(filter==='plan')found.sort((a,b)=>['planned','someday','done'].indexOf(a.planStatus||'planned')-['planned','someday','done'].indexOf(b.planStatus||'planned'));if(filter==='stock')found.sort((a,b)=>['need','low','check','have'].indexOf(a.status)-['need','low','check','have'].indexOf(b.status));$('recordCount').textContent=found.length+' '+(found.length===1?'note':'notes');$('listHeading').textContent=query?'Here’s what you saved':filter==='stock'?'Your restock list':filter==='plan'?'Make room for what’s next':'Our notes';$('searchNote').hidden=!query;if(query)$('searchNote').innerHTML='Matching saved notes for “'+esc(query)+'”. <button id="clearSearch">Clear search</button>';
 $('cards').innerHTML=found.length?found.map(r=>{const missing=gap(r,today());const detail=r.type==='location'&&r.location?r.location:r.body;return'<article class="card"><div class="tile '+r.type+'">'+svg(r.type)+'</div><div><h3>'+esc(r.title)+'</h3><p>'+esc(detail)+'</p>'+(r.type!=='location'&&r.location?'<p class="card-place">'+esc(r.location)+'</p>':'')+(r.type==='stock'&&r.threshold?'<p style="margin-top:6px">Restock when: '+esc(r.threshold)+'</p>':'')+(r.type==='plan'?planCardDetails(r):'')+(r.photo?'<img src="'+esc(r.photo)+'" alt="Photo for '+esc(r.title)+'">':'')+'<div class="card-meta"><span class="badge '+(r.type==='stock'?r.status:missing?'missing':'')+'">'+esc(r.type==='stock'?STATUSES[r.status]:missing?(r.type==='plan'?'Ready to revisit':'One detail missing'):r.type==='plan'?PLAN_STATES[r.planStatus||'planned']:LABELS[r.type])+'</span><span class="author-label">Added by '+esc(authorName(r.addedBy))+'</span>'+(r.updatedBy&&r.updatedBy!=='unknown'&&r.updatedBy!==r.addedBy?'<span>Updated by '+esc(authorName(r.updatedBy))+'</span>':'')+'<span>'+esc(r.updated.slice(0,10))+'</span>'+(r.link?'<a href="'+esc(safeLink(r.link)||'#')+'" target="_blank" rel="noopener noreferrer">Open source</a>':'')+'</div>'+(r.type==='stock'?'<div class="card-actions">'+(r.status==='have'?'<button data-stock="'+esc(r.id)+'" data-state="need">Need more</button>':'<button data-stock="'+esc(r.id)+'" data-state="have">Bought it</button>')+'</div>':'')+(r.type==='plan'?'<div class="card-actions">'+((r.planStatus||'planned')==='planned'?'<button data-plan="'+esc(r.id)+'" data-state="done">Done</button><button data-plan="'+esc(r.id)+'" data-state="someday">Someday</button>':'<button data-plan="'+esc(r.id)+'" data-state="planned">Back on the list</button>')+'</div>':'')+'</div><button class="card-edit" data-edit="'+esc(r.id)+'" aria-label="Edit '+esc(r.title)+'">'+svg('edit')+'</button></article>';}).join(''):'<div class="empty"><strong>'+esc(authorFilter!=='all'?'No matching notes by '+authorName(authorFilter)+'.':query?'No matching note yet.':filter==='stock'?'Start with the things you always replace.':'Nothing here yet.')+'</strong>'+esc(authorFilter!=='all'?'Try Everyone, another category, or a different search.':query?'Try a name, object, or place. Missing information stays unknown.':filter==='stock'?'Tell us “We’re out of olive oil,” then set when you want to restock.':'Use Remember to add a note.')+'</div>';
-const gaps=filterRecords(records,filter,authorFilter,query).map(r=>({r,g:gap(r,today())})).filter(x=>x.g).slice(0,3);$('followUpPanel').hidden=!gaps.length;$('loopItems').innerHTML=gaps.length?gaps.map(({r,g})=>'<div class="loop-item"><strong>'+esc(r.title)+'</strong><p>'+esc(g.question)+' '+esc(g.detail)+'</p><button data-edit="'+esc(r.id)+'">'+esc(g.action)+'</button></div>').join(''):'<div class="loop-item"><strong>No open details in this view.</strong><p>Try Everyone to see follow-ups across the household.</p></div>';}
+const gaps=filterRecords(records,filter,authorFilter,query).filter(matchesPlace).map(r=>({r,g:gap(r,today())})).filter(x=>x.g).slice(0,3);$('followUpPanel').hidden=!gaps.length;$('loopItems').innerHTML=gaps.length?gaps.map(({r,g})=>'<div class="loop-item"><strong>'+esc(r.title)+'</strong><p>'+esc(g.question)+' '+esc(g.detail)+'</p><button data-edit="'+esc(r.id)+'">'+esc(g.action)+'</button></div>').join(''):'<div class="loop-item"><strong>No open details in this view.</strong><p>Try Everyone to see follow-ups across the household.</p></div>';}
 function typeFields(){$('entryTitleLabel').textContent=$('entryType').value==='location'?'Item':'Title';document.querySelectorAll('[data-fields]').forEach(el=>el.hidden=el.dataset.fields!==$('entryType').value);}
 function openEditor(r,isNew){$('entryPlanStatus').value=r.planStatus||(isNew?'someday':'planned');const event=planEvent(r);$('entryEventDate').value=event?.date||'';$('entryEventTime').value=event?.time||'';$('entryVenue').value=r.type==='plan'?r.location||'':'';$('entryPerson').value=currentPerson;$('personLabel').textContent=isNew?'Adding as':'Editing as';$('attributionInfo').hidden=isNew;$('attributionInfo').textContent='Originally added by '+authorName(r.addedBy)+'. Editing keeps the original author.';editingId=isNew?null:r.id;editingVersion=isNew?null:r.updated;draftPhoto=r.photo||'';$('editorTitle').textContent=isNew?'Make it easy to find again.':'Keep the details useful.';$('reviewHint').textContent=isNew?'Review the details before sharing.':'Update this record; its original capture date stays the same.';for(const [id,key] of Object.entries({entryType:'type',entryTitle:'title',entryBody:'body',entryLocation:'location',entryStatus:'status',entryThreshold:'threshold',entryDate:'date',entryLink:'link'}))$(id).value=r[key]||'';$('deleteEntry').hidden=isNew;$('cancelEntry').hidden=!isNew;$('editError').hidden=true;$('entryTypeField').hidden=isNew;typeFields();showPhoto();$('editor').showModal();}
 function showPhoto(){$('photoReview').hidden=!draftPhoto;if(draftPhoto)$('entryPhoto').src=draftPhoto;else $('entryPhoto').removeAttribute('src');}
@@ -187,7 +235,7 @@ $('photoButton').onclick=()=>$('photoInput').click();$('photoInput').onchange=as
 const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;$('voiceCapability').textContent=Speech?'Browser dictation available':'Use your keyboard microphone';let dictationPrefix='';
 $('voiceButton').onclick=()=>{if(recording){recognizer?.stop();return;}if(!Speech){$('captureStatus').textContent='Voice dictation isn’t available in this browser. Tap the text box and use your phone keyboard’s microphone.';$('captureStatus').hidden=false;$('captureText').focus();return;}recognizer=new Speech();recognizer.lang='en-US';recognizer.continuous=false;recognizer.interimResults=true;dictationPrefix=$('captureText').value.trim();recognizer.onstart=()=>{recording=true;$('voiceButton').classList.add('recording');$('voiceLabel').textContent='Stop';$('voiceButton').setAttribute('aria-label','Stop dictation');$('captureStatus').textContent='Listening… Your browser handles speech recognition and may process audio online. Review the words before saving.';$('captureStatus').hidden=false;};recognizer.onresult=e=>{let text='';for(let i=0;i<e.results.length;i++)text+=e.results[i][0].transcript;$('captureText').value=((dictationPrefix?dictationPrefix+' ':'')+text).slice(0,6000);};recognizer.onerror=e=>{$('captureStatus').textContent=e.error==='not-allowed'?'Microphone access wasn’t granted. You can type or use your keyboard’s microphone.':'Dictation stopped. Check the words below, or use your keyboard’s microphone.';};recognizer.onend=()=>{recording=false;$('voiceButton').classList.remove('recording');$('voiceLabel').textContent='Speak';$('voiceButton').setAttribute('aria-label','Dictate a note');if($('captureStatus').textContent.startsWith('Listening'))$('captureStatus').textContent='Dictation finished. Check the words, then review and save.';};try{recognizer.start();}catch{recording=false;toast('Could not start dictation. Please use the text box.');}};
 function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function exportNotes(){download('Happy-Together-household-notes-'+today()+'.md',markdown(records,new Date().toISOString()),'text/markdown;charset=utf-8');toast('Export created. Attach it to your AI chat; it is a snapshot.');}
+function exportNotes(){download('Happy-Together-household-notes-'+today()+'.md',markdown(records.filter(record=>!isFloorPlan(record)),new Date().toISOString()),'text/markdown;charset=utf-8');toast('Export created. Attach it to your AI chat; it is a snapshot.');}
 for(const id of ['exportSide','exportFooter','exportSettings'])$(id).onclick=exportNotes;$('backupButton').onclick=()=>download('Happy-Together-backup-'+today()+'.json',JSON.stringify({format:'together-v1',records},null,2),'application/json');
 $('importInput').onchange=async()=>{
  const file=$('importInput').files[0];if(!file)return;
@@ -197,7 +245,10 @@ $('importInput').onchange=async()=>{
   if(imported.length>40)throw Error('Import up to 40 notes at a time.');
   if(!confirm('Add '+imported.length+' notes to your shared space? Existing notes stay. Imported notes will be attributed to your Google account.'))return;
   const now=new Date().toISOString(),actor=requirePerson();if(!actor)return;
-  const next=imported.map(r=>({...r,id:crypto.randomUUID(),addedBy:actor,updatedBy:actor,created:now,updated:now,source:'Imported backup; original author was '+authorName(r.addedBy)}));
+  const map=imported.find(isFloorPlan);
+  if(map)parseFloorPlanRooms(map.body);
+  const next=imported.filter(r=>!isFloorPlan(r)).map(r=>({...r,id:crypto.randomUUID(),addedBy:actor,updatedBy:actor,created:now,updated:now,source:'Imported backup; original author was '+authorName(r.addedBy)}));
+  if(map&&!floorPlanRecord())next.push({...map,id:'household-floor-plan-v1',addedBy:actor,updatedBy:actor,created:now,updated:now});
   if(await persist([...records,...next]))toast('Backup notes added to your shared space.');
  }catch(e){$('settingsStatus').textContent=e.message||'Could not read that backup.';}finally{$('importInput').value='';}
 };
@@ -303,9 +354,10 @@ function matchesPlace(record){
 }
 $('placeFilter').onchange=()=>{
  $('placeSpotFilter').value='';
- render();
+ if(mode==='find')runFind();
+ else render();
 };
-$('placeSpotFilter').onchange=render;
+$('placeSpotFilter').onchange=()=>{if(mode==='find')runFind();else render();};
 function refreshRoomPicker(){
  const current=$('noteRoom').value;
  const rooms=locationChoices();
@@ -372,6 +424,7 @@ function receiveRoomCatalog(catalog){
  }
  renderPlaceManager();
  render();
+ if($('floorPlanDialog').open)showFloorPlan();
 }
 async function saveRoomCatalog(save,onSaved){
  if(roomWritePending||!cloud||!currentPerson)return;
@@ -436,15 +489,56 @@ function resetPlaces(){
  renderPlaceManager();
 }
 
+$('openFloorPlan').onclick=()=>{
+ $('floorPlanStatus').hidden=true;
+ showFloorPlan();
+ $('floorPlanDialog').showModal();
+};
+$('closeFloorPlan').onclick=()=>$('floorPlanDialog').close();
+$('floorPlanRooms').onclick=event=>{
+ const room=event.target.closest('[data-floor-room]')?.dataset.floorRoom;
+ if(!room)return;
+ $('placeFilter').value='room:'+room;
+ $('placeFilter').onchange();
+ $('floorPlanDialog').close();
+};
+$('floorPlanUpload').onchange=async()=>{
+ const input=$('floorPlanUpload'),file=input.files[0];
+ input.value='';
+ const actor=requirePerson();
+ if(!file||!actor||floorPlanRecord()||input.disabled)return;
+ input.disabled=true;
+ $('floorPlanStatus').hidden=true;
+ try{
+  if(file.size>620000)throw Error('Choose a floor plan file under 620 KB.');
+  const {photo,rooms}=JSON.parse(await file.text());
+  if(typeof photo!=='string'||photo.length>600000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo))throw Error('Invalid floor plan image.');
+  const body=JSON.stringify(rooms);
+  if(body.length>6000)throw Error('The floor plan has too many room details.');
+  parseFloorPlanRooms(body);
+  if(actor!==currentPerson||floorPlanRecord())return;
+  const now=new Date().toISOString();
+  const record={id:'household-floor-plan-v1',type:'memory',title:'First-floor plan',body,photo,
+   location:'',threshold:'',status:'check',date:'',link:'',source:floorPlanSource,
+   planStatus:'planned',completedAt:'',created:now,updated:now,addedBy:actor,updatedBy:actor};
+  if(await persist([record,...records]))showFloorPlan();
+ }catch(error){
+  $('floorPlanStatus').textContent=error.message||'Could not read this floor plan.';
+  $('floorPlanStatus').hidden=false;
+ }finally{
+  input.disabled=false;
+ }
+};
+
 function showAccount(user){
  currentPerson=user?.actor||null;records=[];undoState=null;render();
  $('household').hidden=!user;$('authGate').hidden=!!user;$('settingsButton').hidden=!user;
  $('signedInName').textContent=user?'Signed in as '+authorName(user.actor):'';
- if(!user){resetPlaces();resetAssistance();setRememberType('');$('findText').value='';resetNoteFilters();setMode('remember');recognizer?.abort();recording=false;$('editor').close();$('settings').close();clearCapture();draftPhoto='';$('entryPhoto').removeAttribute('src');$('editForm').reset();$('toast').hidden=true;}
+ if(!user){resetPlaces();$('floorPlanDialog').close();$('floorPlanImage').removeAttribute('src');$('floorPlanRooms').innerHTML='';resetAssistance();setRememberType('');$('findText').value='';resetNoteFilters();setMode('remember');recognizer?.abort();recording=false;$('editor').close();$('settings').close();clearCapture();draftPhoto='';$('entryPhoto').removeAttribute('src');$('editForm').reset();$('toast').hidden=true;}
 }
 showAccount(null);
 $('loginButton').onclick=async()=>{try{if(!cloud)throw Error('Shared service is not connected yet.');await cloud.login();}catch(e){$('authStatus').textContent=e.code==='auth/popup-blocked'?'Allow the Google sign-in popup, then try again.':e.message||'Sign-in did not complete. Try again.';}};
 $('signOutButton').onclick=async()=>{try{await cloud.logout();}catch{toast('Could not sign out. Try again.');}};
-import('./cloud.js?v=91b5b146473b').then(({connect})=>{cloud=connect({onUser:showAccount,onPlaces:receiveRoomCatalog,onRecords:rows=>{records=rows;render();},onStatus:message=>{$('syncStatus').textContent=message;$('syncStatus').dataset.state=message==='Shared and up to date.'?'ready':'notice';$('authStatus').textContent=message;}});$('loginButton').disabled=false;}).catch(error=>{$('authStatus').textContent=error.message||'The shared service could not load. Please reconnect and reload.';});
+import('./cloud.js?v=91b5b146473b').then(({connect})=>{cloud=connect({onUser:showAccount,onPlaces:receiveRoomCatalog,onRecords:rows=>{records=rows;render();if($('floorPlanDialog').open)showFloorPlan();},onStatus:message=>{$('syncStatus').textContent=message;$('syncStatus').dataset.state=message==='Shared and up to date.'?'ready':'notice';$('authStatus').textContent=message;}});$('loginButton').disabled=false;}).catch(error=>{$('authStatus').textContent=error.message||'The shared service could not load. Please reconnect and reload.';});
 render();
 })();
