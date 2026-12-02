@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Install Daily Brief - Gennady Gelman</title>
+<link rel="manifest" href="/brief/manifest.webmanifest">
+<meta name="theme-color" content="#1F2A3A">
+<link rel="icon" href="/brief/icon-192.png">
+<link rel="apple-touch-icon" href="/brief/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Brief">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  body{margin:0;background:#1F2A3A;color:#F2F4F7;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:440px;margin:0 auto;padding:48px 16px 40px;display:flex;flex-direction:column;gap:20px}
+  .app{display:flex;align-items:center;gap:16px}
+  .app img{width:72px;height:72px;border-radius:18px;flex:none}
+  h1{margin:0;font-size:28px;line-height:1.15}
+  .sub{margin:2px 0 0;color:#C9D5E8;font-size:15px}
+  p{margin:0}
+  .btn{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:14px;font-size:17px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+  .primary{background:#7FB08C;color:#14231A}
+  .secondary{background:#26344A;color:#F2F4F7;border:1px solid #3A4A63}
+  #install[hidden],#done[hidden]{display:none}
+  .steps{background:#26344A;border:1px solid #3A4A63;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
+  .steps h2{margin:0;font-size:15px;color:#A9C1E6;letter-spacing:.02em}
+  .steps ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+  .ok{color:#BFE3C8;font-weight:600}
+  .note{font-size:14px;color:#8FA3C2}
+</style>
+</head>
+<body>
+<main>
+  <div class="app">
+    <img src="/brief/icon-192.png" alt="">
+    <div><h1>Daily Brief</h1><p class="sub">Your morning brief and learning digest, as an app</p></div>
+  </div>
+
+  <p>Install it once and the icon on your home screen always opens the latest version of your brief.</p>
+
+  <button class="btn primary" id="install" hidden>Install app</button>
+  <p class="ok" id="done" hidden>Installed. Look for Brief on your home screen.</p>
+
+  <div class="steps" id="manual">
+    <h2>Add it to your home screen</h2>
+    <div>
+      <p><strong>Android (Chrome)</strong></p>
+      <ol><li>Tap the &#8942; menu at the top right.</li><li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li></ol>
+    </div>
+    <div>
+      <p><strong>iPhone (Safari)</strong></p>
+      <ol><li>Tap the Share button.</li><li>Tap <strong>Add to Home Screen</strong>.</li></ol>
+    </div>
+  </div>
+
+  <a class="btn secondary" href="/brief/">Open brief</a>
+  <p class="note">Private: the brief only opens when you are signed in to your own Google account.</p>
+</main>
+<script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/brief/sw.js', { scope: '/brief/' }).catch(function () {});
+  var deferred = null, btn = document.getElementById('install');
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; btn.hidden = false; });
+  btn.addEventListener('click', function () {
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.then(function (c) { if (c.outcome === 'accepted') { btn.hidden = true; document.getElementById('done').hidden = false; } deferred = null; });
+  });
+  window.addEventListener('appinstalled', function () { btn.hidden = true; document.getElementById('done').hidden = false; });
+</script>
+
+</body>
+</html>

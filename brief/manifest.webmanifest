@@ -1,0 +1,17 @@
+{
+  "name": "Daily Brief",
+  "short_name": "Brief",
+  "description": "Gennady's daily brief and learning digest",
+  "id": "/brief/",
+  "start_url": "/brief/",
+  "scope": "/brief/",
+  "display": "standalone",
+  "background_color": "#1F2A3A",
+  "theme_color": "#1F2A3A",
+  "icons": [
+    { "src": "/brief/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brief/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brief/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/brief/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
