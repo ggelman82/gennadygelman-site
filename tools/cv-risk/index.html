@@ -120,7 +120,7 @@ textarea{min-height:118px;resize:vertical}
 @media(max-width:760px){.compare{grid-template-columns:1fr}.ideal-values{grid-template-columns:1fr}.ideal-head{display:block}}
 
 </style>
-<script>document.documentElement.dataset.theme='light'</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet"><style id="gg-skin">
+<script>document.documentElement.dataset.theme='light'</script><style id="gg-skin">
 :root{--gg-ink:#0e1734;--gg-soft:#5a6383;--gg-paper:#f7f8fb;--gg-surface:#fff;--gg-line:rgba(14,23,52,.12);--gg-accent:#3b54c4;--gg-bar:#0e1734;--gg-tint:#e7ecf6}
 :root[data-theme="dark"]{--gg-ink:#e7eaf3;--gg-soft:#a6aec6;--gg-paper:#0a0f1e;--gg-surface:#131a2e;--gg-line:rgba(231,234,243,.14);--gg-accent:#93a6ff;--gg-bar:#060a15;--gg-tint:#1b2340}
 #gg-hd,#gg-hd *,#gg-ft,#gg-ft *,#gg-nt,#gg-nt *{box-sizing:border-box;font-family:Geist,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:normal;text-transform:none}
@@ -154,7 +154,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
     <h1>CV Risk Decision Tool <span style="color:#63708a">v30.3</span></h1>
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   </div>
-  <div class="badge">PREVENT is calculated in your browser. If an actual CAC score is entered, the MESA-required variables are sent to the official MESA race-free calculator service.</div>
+  <div class="badge">PREVENT is calculated in your browser. This page does not send any entered data to an outside service. The MESA CAC calculation is turned off here.</div>
 </div>
 
 <div class="card">
@@ -454,12 +454,17 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 
 <div class="footer">
   <strong>For clinician use only.</strong> Decision support, not a substitute for clinical judgment. PREVENT is used for primary prevention. Established ASCVD follows the secondary-prevention pathway. Pregnancy and lactation require medication-specific review.<br>
-  PREVENT engine: pinned public implementation of the AHA PREVENT equations. Race-free MESA: official MESA score-norace service when CAC is entered.<br><br>
+  PREVENT engine: pinned public implementation of the AHA PREVENT equations. Race-free MESA CAC calculation is turned off on this page; no entered data is sent to an outside service.<br><br>
+  <p>The PREVENT™ equations were developed by select members of the American Heart Association Cardiovascular-Kidney-Metabolic Scientific Advisory Group. The risk equations were derived and validated in a large, diverse sample of over 6 million individuals. [1], [2]</p>
+  <p>[1] Khan SS, Matsushita K, Sang Y, et al. Development and Validation of the American Heart Association Predicting Risk of Cardiovascular Disease EVENTs (PREVENT™) Equations. Circulation 2023. DOI: 10.1161/CIRCULATIONAHA.123.067626.<br>
+  [2] Khan SS, Coresh J, Pencina MJ, et al. Novel Prediction Equations for Absolute Risk Assessment of Total Cardiovascular Disease Incorporating Cardiovascular-Kidney-Metabolic Health: A Scientific Statement From the American Heart Association. Circulation 2023;148(24):1982-2004. DOI: 10.1161/CIR.0000000000001191.</p>
+  <p>The information provided herein is based in part on PREVENT™, which is the American Heart Association’s (AHA) online risk calculator for primary prevention patients. The use of the AHA’s material is limited to certain aspects of PREVENT™.</p>
+  <p>The information derived from the use of PREVENT™ is based on PREVENT™ 1.0.0. Updates and future adaptations of PREVENT™ may yield different results and conclusions.</p>
   Clinical tool developed by Gennady Gelman, MD
 </div>
 </main>
 
-<script src="https://cdn.jsdelivr.net/gh/winefont/PREVENT-ASCVD@9d5bd38146d92b5f52c11ee6b6bfe1f761726157/web/prevent-engine.js"></script>
+<script src="/tools/cv-risk/prevent-engine.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const n=id=>{const el=$(id); if(!el)return null; const v=String(el.value??'').trim(); return v===''?null:Number(v)};
@@ -681,14 +686,16 @@ function renderPrevent(p,rr){
   setRiskCard('cvd30',rr.cvd30,false);setRiskCard('ascvd30',rr.ascvd30,false);setRiskCard('hf30',rr.hf30,false);
   renderPreventAge(p);
 }
+// LDL goal is set only by clinical factors chosen here: prior ASCVD, LDL >=190, diabetes, current smoking.
+// It does not use the PREVENT result or the CAC result, so those stay separate facts.
 function ldlGoal(p,ascvdRisk){
   if(p.prevention==='vhigh') return 55;
   if(p.prevention==='secondary') return 70;
   if(p.ldl!=null && p.ldl>=190) return 100;
-  if(p.dm===1 || on('rfCkd') || (ascvdRisk!=null&&ascvdRisk>=10) || p.cacCat==='strong') return 70;
-  if(on('rfFh')) return 100;
-  if((ascvdRisk!=null&&ascvdRisk>=3) || p.cacCat==='mild') return 100;
-  return null;
+  const factors=(p.dm===1?1:0)+(p.smoking===1?1:0);
+  if(factors>=2) return 55;
+  if(factors===1) return 70;
+  return 100;
 }
 function priorityCandidates(p,ascvdRisk){
   const out=[];
@@ -954,8 +961,10 @@ async function updateMesa(p){
     status.innerHTML=`MESA not calculated. Needed: <b>${miss.join(', ')}</b>.`;
     lastMesa=null;return;
   }
+  // External MESA request disabled: this page must not send patient data off the device.
+  status.textContent='MESA CAC calculation is turned off on this page. No data is sent to an outside service.';
+  lastMesa=null;return;
   const seq=++mesaRequestSeq;
-  status.textContent='Calculating with the official race-free MESA service...';
   const g=p.sex===1?'f':'m';
   const lipid=isLipidLowering(p.med)?1:0;
   const url=`https://tools.mesa-nhlbi.org/MESACHDRiskCoronaryAge/api/score-norace/${g}/${Math.round(p.age)}/${p.dm}/${p.smoking}/${p.fhhx}/${Math.round(p.tcActual)}/${Math.round(p.hdl)}/${p.sbp}/${lipid}/${p.bptreat}/${p.cac}`;

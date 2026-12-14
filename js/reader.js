@@ -44,10 +44,7 @@
   st.textContent = css;
   document.head.appendChild(st);
 
-  var link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap';
-  document.head.appendChild(link);
+  // Font loaded from Google removed: pages must not contact outside hosts.
 
   var box = document.createElement('div');
   box.id = 'rd';
