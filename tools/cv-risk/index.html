@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CV Risk Decision Tool - Gennady Gelman</title>
-<meta name="description" content="Paste an Epic SmartPhrase; get PREVENT risk, lipid targets and risk enhancers.">
+<meta name="description" content="Enter patient values; get PREVENT risk, lipid targets and risk enhancers.">
 <link rel="canonical" href="https://gennadygelman.com/tools/cv-risk/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Gennady Gelman, MD">
 <meta property="og:title" content="CV Risk Decision Tool">
-<meta property="og:description" content="Paste an Epic SmartPhrase; get PREVENT risk, lipid targets and risk enhancers.">
+<meta property="og:description" content="Enter patient values; get PREVENT risk, lipid targets and risk enhancers.">
 <meta property="og:url" content="https://gennadygelman.com/tools/cv-risk/">
 <meta property="og:image" content="https://gennadygelman.com/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -155,15 +155,6 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   </div>
   <div class="badge">PREVENT is calculated in your browser. This page does not send any entered data to an outside service. The MESA CAC calculation is turned off here.</div>
-</div>
-
-<div class="card">
-  <h2>1. Paste chart data</h2>
-  <textarea id="paste" placeholder="Paste SmartPhrase / chart summary here. Parser recognizes age, sex, BP, total cholesterol, HDL, LDL, eGFR, BMI, A1c, UACR, CAC, diabetes, smoking and medication clues."></textarea>
-  <div class="row" style="margin-top:10px">
-    <button class="btn primary" onclick="parseAndCalculate()">Parse & calculate</button>
-    <button class="btn secondary" onclick="clearAll()">Clear</button>
-  </div>
 </div>
 
 <div class="card">
@@ -380,7 +371,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
   <details class="small">
     <summary style="cursor:pointer;font-weight:750">How the illustrative factor is selected</summary>
     <p>Table 4 lists reference Lp(a) &lt;75 nmol/L; 1.2× at 75–124; 1.4× at 125; 2× at 250; 3× at 350; and 4× at 430 nmol/L. For this illustration, values between the listed anchors use the lower anchor: 125–&lt;250 → 1.4×, 250–&lt;350 → 2×, 350–&lt;430 → 3×, and ≥430 → 4×. These stepwise bands are this tool’s approximation, not exact guideline cutoffs for a continuous biological relationship. Below 75, 1× is a display convention; no downward adjustment is made. Values above 430 are not extrapolated beyond 4×.</p>
-    <p>Only nmol/L is accepted here; do not enter mg/dL or use a fixed unit conversion. A chart value reported as &lt;X or &gt;X is handled by the existing parser as X; confirm the actual result before interpreting a factor.</p>
+    <p>Only nmol/L is accepted here; do not enter mg/dL or use a fixed unit conversion. A chart value reported as &lt;X or &gt;X should be entered as X; confirm the actual result before interpreting a factor.</p>
   </details>
   <p class="small"><a href="https://www.ahajournals.org/doi/10.1161/CIR.0000000000001423" target="_blank" rel="noopener noreferrer">Source: 2026 ACC/AHA multisociety dyslipidemia guideline, Table 4</a>.</p>
 </div>
@@ -1004,91 +995,8 @@ async function calculate(){
 }
 function calculateSoft(){if($('results').style.display==='block')calculate()}
 function setv(id,v){if(v!==null&&v!==undefined&&v!=='')$(id).value=String(v).trim()}
-function parseAndCalculate(){
-  const raw=$('paste').value.replace(/\u00a0/g,' ').replace(/\r/g,'');
-  // Clear parser-owned fields to prevent stale chart data.
-  ['age','sbp','egfr','tc','hdl','ldl','tg','bmi','lpa','apob','hscrp','a1c','uacr','sdi','cac','dose','bpmednames'].forEach(id=>$(id).value='');
-  ['sex','dm','smoke','bptx','fhhx','statinUse'].forEach(id=>$(id).value='');
-  $('med').value='unknown';$('cacQual').value='unknown';$('repro').value='unspecified';
-  preventionState='primary';['prevPrimary','prevSecondary','prevVeryHigh'].forEach(id=>$(id).classList.remove('on'));$('prevPrimary').classList.add('on');
-  ['rfHiv','rfCkd','rfFh','rfFam','rfInflam','rfAncestry','rfRepro','statinIntol','ezIntol'].forEach(id=>$(id).classList.remove('on'));
-  const m=(re)=>{const x=raw.match(re);return x?x[1]:null};
-  const fieldBlock=(label,next)=>{
-    const start=raw.match(new RegExp('^\\s*'+label+'[ \\t]*:[ \\t]*([^\\n]*)','im'));
-    if(!start)return '';
-    const tail=raw.slice(start.index+start[0].length);
-    return start[1]+'\n'+tail.split(new RegExp('^\\s*(?:'+next+')[ \\t]*:', 'im'))[0];
-  };
-  const bmiBlock=fieldBlock('BMI','Last BP|BP Medications|Statin|Smoking|Zip|DM');
-  const bpBlock=fieldBlock('Last BP','BP Medications|Statin|Smoking|Zip|DM');
-  setv('age',m(/\bAGE\s*[:=]\s*(\d{1,3})/i)||m(/\b(\d{1,3})\s*(?:y\.?\s*o\.?|yo|years?\s*old)\b/i));
-  const sx=m(/\bSEX\s*[:=]\s*(female|male|f|m)\b/i)||m(/\b(female|male)\b/i);if(sx)$('sex').value=sx.toLowerCase().startsWith('f')?'1':'0';
-  // Direct BP values plus Epic-style "BP Readings from Last..." blocks.
-  setv('sbp',
-    m(/\b(?:SBP|systolic(?:\s+blood\s+pressure)?)\s*[:=]?\s*(\d{2,3})\b/i) ||
-    m(/\bBP[ \t]*[:=][ \t]*(\d{2,3})\s*\/\s*\d{2,3}\b/i) ||
-    (bpBlock.match(/(?:^|\n)[ \t]*\d{1,2}\/\d{1,2}\/\d{2,4}[ \t:]+(\d{2,3})\s*\/\s*\d{2,3}\b/m)||[])[1]
-  );
-  // Accept both GFR and eGFR labels.
-  setv('egfr',m(/\b(?:eGFR|GFR)\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:\.\d+)?)/i));
-  setv('tc',m(/\b(?:total\s+cholesterol|cholesterol,\s*total|TC)\s*[:=]?\s*(\d+(?:\.\d+)?)/i));
-  setv('hdl',m(/\bHDL(?:-?C)?\s*[:=]?\s*(\d+(?:\.\d+)?)/i));
-  setv('ldl',m(/\bLDL(?:-?C)?\s*[:=]?\s*(\d+(?:\.\d+)?)/i));
-  setv('tg',m(/\b(?:triglycerides|TG)\s*[:=]?\s*(\d+(?:\.\d+)?)/i));
-  // Direct BMI, sentence-style BMI, plus Epic-style "BMI Readings from Last..." blocks.
-  setv('bmi',
-    (bmiBlock.match(/^\s*(\d+(?:\.\d+)?)(?!\s*\/)/)||[])[1] ||
-    (bmiBlock.match(/Body\s+mass\s+index\s+is[ \t]+(\d+(?:\.\d+)?)[ \t]*kg[ \t]*\/[ \t]*m(?:²|2)/i)||[])[1] ||
-    (bmiBlock.match(/(?:^|\n)[ \t]*\d{1,2}\/\d{1,2}\/\d{2,4}[ \t:]+(\d+(?:\.\d+)?)[ \t]*kg[ \t]*\/[ \t]*m(?:²|2)/m)||[])[1]
-  );
-  setv('a1c',m(/\b(?:A1C|HbA1c)\s*[:=]?\s*(\d+(?:\.\d+)?)/i));
-  // Accept UACR, ACR, and common urine albumin/creatinine labels.
-  setv('uacr',m(/\b(?:UACR|ACR|urine\s+albumin(?:\s*\/\s*|\s+to\s+)creatinine(?:\s+ratio)?|albumin\s*\/\s*creatinine(?:\s+ratio)?)\s*[:=]?\s*(\d+(?:\.\d+)?)/i));
-  // Accept Lp(a) or LPA, including assay-limit values such as "<10".
-  setv('lpa',m(/\b(?:Lp\(a\)|LPA)\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:\.\d+)?)/i));
-  setv('apob',m(/\bApoB\s*[:=]?\s*(\d+(?:\.\d+)?)/i));
-  setv('hscrp',m(/\bhs-?CRP\s*[:=]?\s*(\d+(?:\.\d+)?)/i));
-  const cac=m(/\b(?:CAC|coronary\s+artery\s+calcium(?:\s+score)?)\s*[:=]?\s*(\d+)\b/i);
-  if(cac!==null){setv('cac',cac);syncCACFromNumber()}
-  if(/\b(diabetes|DM2|T2DM|type\s*2\s*diabetes)\b/i.test(raw) && !/\b(no|without)\s+(?:diabetes|DM)\b/i.test(raw))$('dm').value='1';
-  else if(/\b(no\s+diabetes|without\s+diabetes|non-?diabetic)\b/i.test(raw))$('dm').value='0';
-  else if(/(?:^|\r?\n)[ \t]*(?:DM|Diabetes)[ \t]*:[ \t]*(?=\r?\n|$)/i.test(raw))$('dm').value='0';
-  // Prioritize explicit former-smoking language before looking for current-smoking terms.
-  if(/\b(?:quit|stopped|ceased)\s+(?:smoking|cigarettes?|tobacco)\b|\bformer(?:ly)?\s+(?:a\s+)?smoker\b|\bnever\s+(?:smoked|smoker|used\s+(?:smokeless\s+)?tobacco)\b|\bnon-?smoker\b|\bsmoking\s*[:=]\s*no\b/i.test(raw))$('smoke').value='0';
-  else if(/\b(?:current\s+smoker|currently\s+smokes?|smoking\s*[:=]\s*yes)\b/i.test(raw))$('smoke').value='1';
-  if(/\b(family\s+history|FHx).{0,40}\b(MI|myocardial\s+infarction|heart\s+attack)\b/i.test(raw))$('fhhx').value='1';
-  if(/\b(no|denies)\s+(?:family\s+history|FHx).{0,40}\b(MI|myocardial\s+infarction|heart\s+attack)\b/i.test(raw))$('fhhx').value='0';
-  const bpRx=/\b(lisinopril|losartan|valsartan|olmesartan|irbesartan|telmisartan|amlodipine|nifedipine|metoprolol|carvedilol|atenolol|hydrochlorothiazide|chlorthalidone|spironolactone|eplerenone|diltiazem|verapamil)\b/i;
-  if(bpRx.test(raw))$('bptx').value='1';
-  else if(/\b(?:antihypertensive|BP\s+med(?:ication)?s?)\s*[:=]\s*no\b/i.test(raw))$('bptx').value='0';
-  else if(/^[ \t]*BP Medications[ \t]*:[ \t]*(?:\n|$)/im.test(raw))$('bptx').value='0';
-  const meds=[
-    ['atorvastatin',/\batorvastatin\b/i],['rosuvastatin',/\brosuvastatin\b/i],['simvastatin',/\bsimvastatin\b/i],
-    ['pravastatin',/\bpravastatin\b/i],['lovastatin',/\blovastatin\b/i],['ezetimibe',/\bezetimibe\b|\bZetia\b/i],
-    ['evolocumab',/\bevolocumab\b|\bRepatha\b/i],['alirocumab',/\balirocumab\b|\bPraluent\b/i],
-    ['inclisiran',/\binclisiran\b|\bLeqvio\b/i],['enlicitide',/\benlicitide\b/i],['bempedoic',/\bbempedoic\b/i]
-  ];
-  const found=meds.find(x=>x[1].test(raw));
-  if(found){
-    $('med').value=found[0];
-    if(isStatin(found[0]))$('statinUse').value='1';else $('statinUse').value='0';
-    const re=new RegExp(found[0]+'[^\\n]{0,40}?(\\d+(?:\\.\\d+)?)\\s*mg','i');const d=m(re);if(d)setv('dose',d+' mg');
-  }else if(/\bstatin\s*[:=]\s*yes\b|\bon\s+(?:a\s+)?statin\b/i.test(raw)){
-    $('statinUse').value='1';
-    $('med').value='statin_unspecified';
-  }else if(/\bstatin\s*[:=]\s*no\b|\bno\s+statin\b|\bnot\s+on\s+(?:a\s+)?statin\b|^[ \t]*Statin[ \t]*:[ \t]*(?:\n|$)/im.test(raw)){
-    $('statinUse').value='0';
-    if($('med').value==='unknown')$('med').value='none';
-  }
-  if(/\bstatin\s+(?:intolerance|intolerant)\b/i.test(raw))$('statinIntol').classList.add('on');
-  if(/\b(?:ezetimibe|Zetia)\s+(?:intolerance|intolerant)\b/i.test(raw))$('ezIntol').classList.add('on');
-  if(/\bCKD\s*(?:stage\s*)?[34]\b/i.test(raw))$('rfCkd').classList.add('on');
-  if(/\bHIV\b/i.test(raw))$('rfHiv').classList.add('on');
-  if(/\bfamilial\s+hypercholesterolemia\b|\bFH\b/i.test(raw))$('rfFh').classList.add('on');
-  calculate();
-}
 function clearAll(){
-  ['paste','age','sbp','egfr','tc','hdl','ldl','tg','bmi','lpa','apob','hscrp','a1c','uacr','sdi','cac','dose','bpmednames'].forEach(id=>$(id).value='');
+  ['age','sbp','egfr','tc','hdl','ldl','tg','bmi','lpa','apob','hscrp','a1c','uacr','sdi','cac','dose','bpmednames'].forEach(id=>$(id).value='');
   ['sex','dm','smoke','bptx','fhhx','statinUse'].forEach(id=>$(id).value='');
   $('med').value='unknown';$('cacQual').value='unknown';$('repro').value='unspecified';
   preventionState='primary';['prevPrimary','prevSecondary','prevVeryHigh'].forEach(id=>$(id).classList.remove('on'));$('prevPrimary').classList.add('on');
