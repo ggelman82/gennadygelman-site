@@ -173,9 +173,9 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
     <div><label>Lp(a) (nmol/L)</label><input id="lpa" type="number" min="0"><div class="hint">Values reported as &lt;X are parsed as X for threshold logic (e.g. &lt;10 → 10).</div></div>
     <div><label>ApoB (mg/dL)</label><input id="apob" type="number" min="0"></div>
     <div><label>hsCRP (mg/L)</label><input id="hscrp" type="number" min="0" step="0.1"></div>
-    <div><label>HbA1c (%)</label><input id="a1c" type="number" min="3" max="20" step="0.1"><div class="hint">Optional PREVENT predictor.</div></div>
-    <div><label>UACR (mg/g)</label><input id="uacr" type="number" min="0" max="25000" step="0.1"><div class="hint">Optional PREVENT predictor.</div></div>
-    <div><label>SDI decile (1-10)</label><input id="sdi" type="number" min="1" max="10" step="1"><div class="hint">Optional PREVENT predictor. ZIP to SDI is not guessed.</div></div>
+    <div style="display:none"><label>HbA1c (%)</label><input id="a1c" type="number" min="3" max="20" step="0.1"><div class="hint">Optional PREVENT predictor.</div></div>
+    <div style="display:none"><label>UACR (mg/g)</label><input id="uacr" type="number" min="0" max="25000" step="0.1"><div class="hint">Optional PREVENT predictor.</div></div>
+    <div style="display:none"><label>SDI decile (1-10)</label><input id="sdi" type="number" min="1" max="10" step="1"><div class="hint">Optional PREVENT predictor. ZIP to SDI is not guessed.</div></div>
   </div>
   <div class="divider"></div>
   <div class="grid3">
@@ -304,8 +304,8 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
     <div id="hf10Card" class="riskcard risk-neutral"><div class="rlabel">Heart failure</div><div id="hf10" class="rvalue">—</div><div id="hf10Band" class="rband"></div><div class="rnote">PREVENT-HF</div></div>
     <div id="preventAgeCard" class="riskcard risk-neutral"><div class="rlabel">PREVENT-Age</div><div id="preventAge" class="rvalue">—</div><div id="preventAgeBand" class="rband">Base-equation metric</div><div id="preventAgeNote" class="rnote">Equivalent heart/risk age derived from 10-year PREVENT-CVD.</div></div>
   </div>
-  <div class="kicker" style="margin-top:16px">30-year predicted risk</div>
-  <div class="risk-dashboard">
+  <div class="kicker" style="margin-top:16px;display:none">30-year predicted risk</div>
+  <div class="risk-dashboard" style="display:none">
     <div id="cvd30Card" class="riskcard risk-neutral"><div class="rlabel">Total CVD</div><div id="cvd30" class="rvalue">—</div><div class="rnote">Available through age 59</div></div>
     <div id="ascvd30Card" class="riskcard risk-neutral"><div class="rlabel">ASCVD</div><div id="ascvd30" class="rvalue">—</div><div class="rnote">Available through age 59</div></div>
     <div id="hf30Card" class="riskcard risk-neutral"><div class="rlabel">Heart failure</div><div id="hf30" class="rvalue">—</div><div class="rnote">Available through age 59</div></div>
@@ -317,7 +317,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
   </div>
   <div id="comparisons" class="compare"></div>
   <div class="whatif"><div class="kicker">What if?</div><div class="small" style="margin:4px 0 9px">Only applicable factors are offered. Combine as many as you want.</div><div id="whatButtons" class="whatgrid"></div><div id="impact" class="impact hidden"></div><div id="bpWarning" class="teach hidden"><b>Important:</b> “BP controlled without medication” models an idealized phenotype. It is not a recommendation to discontinue antihypertensive therapy.</div><div id="weightNote" class="teach hidden">BMI is not a direct term in the 10-year PREVENT-ASCVD equation, but it is a direct term in PREVENT-HF and therefore changes can affect the broader outcome suite.</div></div>
-  <div class="engine-note">CVD, ASCVD, and HF are modeled separately; ASCVD + HF can numerically exceed total CVD. 30-year estimates apply only through age 59. PREVENT-Age always uses the base 10-year PREVENT-CVD equation even when an enhanced optional-predictor model is selected.</div>
+  <div class="engine-note">CVD, ASCVD, and HF are modeled separately; ASCVD + HF can numerically exceed total CVD. This page shows the base 10-year PREVENT equations only. PREVENT-Age uses the base 10-year PREVENT-CVD equation.</div>
 </div>
 
 <div id="mesaCard" class="card hidden">
@@ -445,7 +445,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 
 <div class="footer">
   <strong>For clinician use only.</strong> Decision support, not a substitute for clinical judgment. PREVENT is used for primary prevention. Established ASCVD follows the secondary-prevention pathway. Pregnancy and lactation require medication-specific review.<br>
-  PREVENT engine: pinned public implementation of the AHA PREVENT equations. Race-free MESA CAC calculation is turned off on this page; no entered data is sent to an outside service.<br><br>
+  PREVENT engine: base 10-year equations written for this site from the coefficients in the AHA PREVENT supplement (January 2024). Race-free MESA CAC calculation is turned off on this page; no entered data is sent to an outside service.<br><br>
   <p>The PREVENT™ equations were developed by select members of the American Heart Association Cardiovascular-Kidney-Metabolic Scientific Advisory Group. The risk equations were derived and validated in a large, diverse sample of over 6 million individuals. [1], [2]</p>
   <p>[1] Khan SS, Matsushita K, Sang Y, et al. Development and Validation of the American Heart Association Predicting Risk of Cardiovascular Disease EVENTs (PREVENT™) Equations. Circulation 2023. DOI: 10.1161/CIRCULATIONAHA.123.067626.<br>
   [2] Khan SS, Coresh J, Pencina MJ, et al. Novel Prediction Equations for Absolute Risk Assessment of Total Cardiovascular Disease Incorporating Cardiovascular-Kidney-Metabolic Health: A Scientific Statement From the American Heart Association. Circulation 2023;148(24):1982-2004. DOI: 10.1161/CIR.0000000000001191.</p>
@@ -579,7 +579,7 @@ function allRisks(model,p){
   const fn={base:PREVENT.preventBase,uacr:PREVENT.preventUacr,hba1c:PREVENT.preventHba1c,sdi:PREVENT.preventSdi,full:PREVENT.preventFull}[model];
   try{return fn?fn(toPreventParams(p)):null}catch(e){console.error(e);return null}
 }
-function availableModels(p){let a=['base'];if(p.uacr!=null)a.push('uacr');if(p.hba1c!=null)a.push('hba1c');if(p.sdi!=null)a.push('sdi');if([p.uacr,p.hba1c,p.sdi].filter(x=>x!=null).length>=2)a.push('full');return a}
+function availableModels(p){return ['base']}
 function preventAgeFromCvdRisk(sex,cvd10Pct){
   // Krishnan et al., JAMA Cardiology 2025. Input is 10-y PREVENT-CVD risk in percent.
   if(!Number.isFinite(cvd10Pct)||cvd10Pct<=0||![0,1].includes(sex))return null;
