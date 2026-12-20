@@ -155,7 +155,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 <main>
 <div class="top">
   <div>
-    <h1>CV Risk Decision Tool <span style="color:#63708a">v39</span></h1>
+    <h1>CV Risk Decision Tool <span style="color:#63708a">v40</span></h1>
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   <div class="small" style="margin-top:6px">Want the chart paste box? <a href="/tools/cv-risk/downloads/cv-risk-local.html" download>Download the local version with the parser</a>. It runs on your own computer and sends nothing anywhere. Do not paste patient data into this public page.</div>
   </div>
@@ -179,7 +179,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
     <div><label>Systolic BP (mmHg)</label><input id="sbp" type="number" min="70" max="260"></div>
     <div><label>eGFR (mL/min/1.73m²)</label><input id="egfr" type="number" min="1" max="200"><div class="hint">PREVENT requires a valid eGFR.</div></div>
     <div><label>Total cholesterol (mg/dL)</label><input id="tc" type="number"><div class="hint">Values &lt;130 are floored to 130 for PREVENT only. MESA uses the entered value.</div></div>
-    <div><label>HDL-C (mg/dL)</label><input id="hdl" type="number"></div>
+    <div><label>HDL-C (mg/dL)</label><input id="hdl" type="number"><div id="nonHdlBox" class="hint" style="display:none"></div></div>
     <div><label>LDL-C (mg/dL)</label><input id="ldl" type="number"><div class="hint">Used for treatment guidance. Never altered.</div></div>
     <div><label>Triglycerides (mg/dL)</label><input id="tg" type="number"></div>
     <div><label>BMI (kg/m²)</label><input id="bmi" type="number"></div>
@@ -730,17 +730,17 @@ function renderComparisons(p,model){
   availableModels(p).forEach(m=>{const rr=allRisks(m,p);if(!rr||!Number.isFinite(rr.ascvd10))return;const sel=allRisks(model,p)?.ascvd10,d=Number.isFinite(sel)?rr.ascvd10-sel:0;let why='Required clinical factors only.';if(m==='uacr')why=`Adds UACR${p.uacr!=null?` ${p.uacr} mg/g`:''}.`;if(m==='hba1c')why=`Adds HbA1c${p.hba1c!=null?` ${p.hba1c}%`:''}.`;if(m==='sdi')why=`Adds SDI decile${p.sdi!=null?` ${p.sdi}`:''}.`;if(m==='full')why='Uses the combined optional-predictor equation; missing optional terms use the equation’s published missing-value terms.';const el=document.createElement('div');el.className='mini'+(m===model?' active':'');el.innerHTML=`<div class="n">${preventLabels[m]}${m===model?' • USED':''}</div><div class="v">${rr.ascvd10.toFixed(1)}%</div><div class="why">${why}${m!==model?` Difference vs used model: ${d>=0?'+':''}${d.toFixed(1)} pp.`:''}</div>`;box.appendChild(el)})
 }
 let whatState={};
-function calcWithWhat(p){let q={...p};if(whatState.smoke)q.smoking=0;if(whatState.bp)q.sbp=120;if(whatState.bpNoMeds){q.sbp=Math.min(q.sbp,120);q.bptreat=0}if(whatState.weight)q.bmi=25;if(whatState.lipids)q.tc=Math.max(130,q.hdl+100);if(whatState.a1c&&q.hba1c!=null)q.hba1c=q.dm?7:5.3;return q}
+function calcWithWhat(p){let q={...p};if(whatState.smoke)q.smoking=0;if(whatState.bp)q.sbp=120;if(whatState.bpNoMeds){q.sbp=Math.min(q.sbp,120);q.bptreat=0}if(whatState.weight)q.bmi=29.9;if(whatState.lipids)q.tc=Math.max(130,q.hdl+100);if(whatState.a1c&&q.hba1c!=null)q.hba1c=q.dm?7:5.3;return q}
 function buildWhat(p,model,baseRisk){
   const b=$('whatButtons');b.innerHTML='';whatState={};const opts=[];
-  if(p.smoking)opts.push(['smoke','Quit smoking']);if(p.sbp>120)opts.push(['bp','SBP → 120']);if(p.bptreat)opts.push(['bpNoMeds',p.sbp<=120?'Same BP without meds':'SBP → 120 without meds']);if(p.bmi>25)opts.push(['weight','BMI → 25']);if((p.tc-p.hdl)>100)opts.push(['lipids','Non-HDL → 100']);if(p.hba1c!=null&&((p.dm&&p.hba1c>7)||(!p.dm&&p.hba1c>5.3)))opts.push(['a1c',p.dm?'A1c → 7.0%':'A1c → 5.3%']);
+  if(p.smoking)opts.push(['smoke','Quit smoking']);if(p.sbp>120)opts.push(['bp','SBP → 120']);if(p.bptreat)opts.push(['bpNoMeds',p.sbp<=120?'Same BP without meds':'SBP → 120 without meds']);if(p.bmi>=30)opts.push(['weight','BMI → 29.9']);if((p.tc-p.hdl)>100)opts.push(['lipids','Non-HDL → 100']);if(p.hba1c!=null&&((p.dm&&p.hba1c>7)||(!p.dm&&p.hba1c>5.3)))opts.push(['a1c',p.dm?'A1c → 7.0%':'A1c → 5.3%']);
   opts.forEach(([key,label])=>{const x=document.createElement('button');x.className='what';x.textContent=label;x.onclick=()=>{whatState[key]=!whatState[key];x.classList.toggle('on');refreshWhat(p,model,baseRisk)};b.appendChild(x)});
-  $('bpWarning').classList.toggle('hidden',!p.bptreat);$('weightNote').classList.toggle('hidden',!(p.bmi>25));
+  $('bpWarning').classList.toggle('hidden',!p.bptreat);$('weightNote').classList.toggle('hidden',!(p.bmi>=30));
   const q={...p};if(p.smoking===1)q.smoking=0;if(p.bptreat===1){q.sbp=Math.min(q.sbp,120);q.bptreat=0}else if(p.sbp>120)q.sbp=120;if(p.bmi>25)q.bmi=25;if((p.tc-p.hdl)>100)q.tc=Math.max(130,q.hdl+100);if(q.hba1c!=null&&((q.dm&&q.hba1c>7)||(!q.dm&&q.hba1c>5.3)))q.hba1c=q.dm?7:5.3;
   const ir=allRisks(model,q);$('idealCvd').textContent=ir?pct(ir.cvd10):'—';$('idealAsc').textContent=ir?pct(ir.ascvd10):'—';$('idealHf').textContent=ir?pct(ir.hf10):'—';
 }
 function refreshWhat(p,model,baseRisk){
-  const q=calcWithWhat(p),rr=allRisks(model,q),r=rr&&Number.isFinite(rr.ascvd10)?rr.ascvd10:null,active=Object.values(whatState).some(Boolean);$('impact').classList.toggle('hidden',!active);if(active&&Number.isFinite(r)){let txt=`Hypothetical 10-year ASCVD risk: ${r.toFixed(1)}% (${Math.abs(baseRisk-r).toFixed(1)} percentage points ${r<=baseRisk?'lower':'higher'}).`;if(Number.isFinite(rr.cvd10)&&Number.isFinite(rr.hf10))txt+=` Total CVD ${rr.cvd10.toFixed(1)}%; HF ${rr.hf10.toFixed(1)}%.`;$('impact').textContent=txt}
+  const q=calcWithWhat(p),rr=allRisks(model,q),r=rr&&Number.isFinite(rr.ascvd10)?rr.ascvd10:null,active=Object.values(whatState).some(Boolean);$('impact').classList.toggle('hidden',!active);if(active&&Number.isFinite(r)){let txt=`Hypothetical 10-year ASCVD risk: ${r.toFixed(1)}% (${Math.abs(Number(baseRisk.toFixed(1))-Number(r.toFixed(1))).toFixed(1)} percentage points ${r<=baseRisk?'lower':'higher'}).`;if(Number.isFinite(rr.cvd10)&&Number.isFinite(rr.hf10))txt+=` Total CVD ${rr.cvd10.toFixed(1)}%; HF ${rr.hf10.toFixed(1)}%.`;$('impact').textContent=txt}
 }
 function clearTeachingPanels(na=false){$('comparisons').innerHTML='';$('whatButtons').innerHTML='';$('impact').classList.add('hidden');$('bpWarning').classList.add('hidden');$('weightNote').classList.add('hidden');['idealCvd','idealAsc','idealHf'].forEach(id=>$(id).textContent=na?'N/A':'—');$('preventAge').textContent=na?'N/A':'—';$('preventAgeBand').textContent=na?'Not applicable':'Base-equation metric';$('preventAgeNote').textContent=na?'PREVENT-Age is a primary-prevention metric.':'Equivalent heart/risk age derived from 10-year PREVENT-CVD.'}
 function calcPrevent(p){
@@ -810,15 +810,17 @@ function renderPrevent(p,rr){
 }
 // LDL goal is set only by clinical factors chosen here: prior ASCVD, LDL >=190, diabetes, current smoking.
 // It does not use the PREVENT result or the CAC result, so those stay separate facts.
-function ldlGoal(p,ascvdRisk){
-  if(p.prevention==='vhigh') return 55;
-  if(p.prevention==='secondary') return 70;
-  if(p.ldl!=null && p.ldl>=190) return 100;
-  const factors=(p.dm===1?1:0)+(p.smoking===1?1:0);
-  if(factors>=2) return 55;
-  if(factors===1) return 70;
-  return 100;
+function ldlGoalInfo(p){
+  if(p.prevention==='vhigh') return {goal:55,why:'very high-risk status'};
+  if(p.prevention==='secondary') return {goal:70,why:'established ASCVD'};
+  if(p.ldl!=null && p.ldl>=190) return {goal:100,why:'LDL-C 190 mg/dL or higher'};
+  const dm=p.dm===1, sm=p.smoking===1;
+  if(dm&&sm) return {goal:55,why:'diabetes plus current smoking'};
+  if(dm) return {goal:70,why:'diabetes'};
+  if(sm) return {goal:70,why:'current smoking'};
+  return {goal:100,why:'no diabetes, no current smoking, no established ASCVD, LDL-C under 190 mg/dL'};
 }
+function ldlGoal(p,ascvdRisk){return ldlGoalInfo(p).goal}
 function priorityCandidates(p,ascvdRisk){
   const out=[];
   if(p.smoking===1){
@@ -837,10 +839,10 @@ function priorityCandidates(p,ascvdRisk){
     let s=15,txt='';
     if(p.ldl>=190){s=95;txt='LDL-C is ≥190 mg/dL. Lipid lowering is a major treatment priority independent of short-term calculated risk.'}
     else if(goal!=null){
-      const gap=p.ldl-goal;
-      if(gap>=60){s=90;txt=`LDL-C is ${Math.round(gap)} mg/dL above the current ${goal} mg/dL treatment goal.`}
-      else if(gap>=30){s=75;txt=`LDL-C is ${Math.round(gap)} mg/dL above the current ${goal} mg/dL treatment goal.`}
-      else if(gap>0){s=55;txt=`LDL-C remains above the current ${goal} mg/dL treatment goal.`}
+      const gap=p.ldl-goal;const why=ldlGoalInfo(p).why;
+      if(gap>=60){s=90;txt=`LDL-C is ${Math.round(gap)} mg/dL above the current ${goal} mg/dL treatment goal (set by ${why}).`}
+      else if(gap>=30){s=75;txt=`LDL-C is ${Math.round(gap)} mg/dL above the current ${goal} mg/dL treatment goal (set by ${why}).`}
+      else if(gap>0){s=55;txt=`LDL-C remains above the current ${goal} mg/dL treatment goal (set by ${why}).`}
       else {s=15;txt=`LDL-C is at or below the current ${goal} mg/dL treatment goal. Continue effective therapy rather than treating the number more aggressively by default.`}
     } else {
       if(p.ldl>=160){s=60;txt='LDL-C is ≥160 mg/dL and remains a meaningful risk-enhancing treatment consideration.'}
@@ -1123,14 +1125,17 @@ async function updateMesa(p){
   vals.classList.remove('hidden');
 }
 function refreshMissing(){highlightMissing(getP())}
+function updateNonHdl(){const t=n('tc'),h=n('hdl'),box=$('nonHdlBox');if(!box)return;if(t===null||h===null||Number.isNaN(t)||Number.isNaN(h)){box.style.display='none';box.textContent='';return}box.style.display='block';box.textContent='Non-HDL = total cholesterol minus HDL: '+t+' − '+h+' = '+(t-h)+' mg/dL'}
+document.addEventListener('input',updateNonHdl);
 document.addEventListener('input',refreshMissing);
 document.addEventListener('change',refreshMissing);
-function calculateNow(){
+function reconcileStatin(){const st=$('statinUse').value,m=$('med').value;if(st==='0'&&isStatin(m))$('med').value='none';else if(st==='1'&&(m==='unknown'||m==='none'))$('med').value='statin_unspecified';renderTri()}
+function calculateNow(){reconcileStatin();
   const p=getP(); const miss=requiredMissing(p);
   if(miss.length){ highlightMissing(p); $('step1').scrollIntoView({behavior:'smooth',block:'start'}); return; }
   calculate(true);
 }
-async function calculate(scroll=true){
+async function calculate(scroll=true){reconcileStatin();
   const p=getP();highlightMissing(p);$('results').style.display='block';
   const rr=calcPrevent(p);renderPrevent(p,rr);renderLpaEffect(p,rr);
   if(p.prevention==='primary'&&rr){renderComparisons(p,rr.model);buildWhat(p,rr.model,rr.ascvd10)}
@@ -1154,6 +1159,7 @@ function renderTri(){
 function triToggle(b){
   const s=$(b.dataset.sel), cur=s.value;
   s.value=cur===''?'1':(cur==='1'?'0':'');
+  if(s.id==='statinUse') reconcileStatin();
   renderTri(); refreshMissing(); calculateSoft();
 }
 function updateCacAsk(){const w=$('cacAsk');if(w)w.classList.toggle('needs',!$('cacYes').classList.contains('on')&&!$('cacNo').classList.contains('on'))}
@@ -1260,12 +1266,12 @@ function parseAndCalculate(){
   if(/\bfamilial\s+hypercholesterolemia\b|\bFH\b/i.test(raw))$('rfFh').classList.add('on');
   renderTri();
   $("results").style.display="none";
-  refreshMissing();
+  refreshMissing();updateNonHdl();
   document.getElementById("step1").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function setv(id,v){if(v!==null&&v!==undefined&&v!=='')$(id).value=String(v).trim()}
 function clearAll(){
-  ['age','sbp','egfr','tc','hdl','ldl','tg','bmi','lpa','apob','hscrp','a1c','uacr','sdi','cac','dose','bpmednames'].forEach(id=>$(id).value='');
+  ['age','sbp','egfr','tc','hdl','ldl','tg','bmi','lpa','apob','hscrp','a1c','uacr','sdi','cac','dose','bpmednames'].forEach(id=>$(id).value='');updateNonHdl();
   ['sex','dm','smoke','bptx','fhhx','statinUse'].forEach(id=>$(id).value='');
   $('med').value='unknown';$('cacQual').value='unknown';$('repro').value='unspecified';
   preventionState='primary';['prevPrimary','prevSecondary','prevVeryHigh'].forEach(id=>$(id).classList.remove('on'));$('prevPrimary').classList.add('on');
@@ -1276,7 +1282,7 @@ function clearAll(){
 }
 renderTri();
 updateCacAsk();
-refreshMissing();
+refreshMissing();updateNonHdl();
 </script>
 <div id="gg-ft" role="contentinfo"><div class="in"><span>© 2026 Gennady Gelman · Personal site, not affiliated with any employer.</span><a href="mailto:me@gennadygelman.com">me@gennadygelman.com</a></div></div></body>
 </html>
