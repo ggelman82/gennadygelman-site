@@ -119,6 +119,7 @@ textarea{min-height:118px;resize:vertical}
 .whatif{margin-top:15px;border-top:1px solid var(--line);padding-top:14px}.whatgrid{display:flex;gap:8px;flex-wrap:wrap}.what{border:1px solid #c8d0df;background:#fff;border-radius:9px;padding:8px 10px;cursor:pointer;font-size:12px}.what.on{background:#e9efff;border-color:#7590e9;color:#173a9a;font-weight:800}.impact{margin-top:10px;padding:11px 12px;background:#eef5ff;border-radius:10px;color:#294c9d;font-size:13px;font-weight:750}.teach{font-size:11px;color:var(--muted);line-height:1.4;margin-top:8px}.engine-note{font-size:10px;color:#7b8496;margin-top:13px;line-height:1.4}
 @media(max-width:760px){.compare{grid-template-columns:1fr}.ideal-values{grid-template-columns:1fr}.ideal-head{display:block}}
 
+.tri.on{background:#e8f5e9;border-color:#2e7d32;color:#1b5e20;font-weight:700}.tri.off{background:#fdecea;border-color:#c62828;color:#8a1c1c;font-weight:700}
 </style>
 <script>document.documentElement.dataset.theme='light'</script><style id="gg-skin">
 :root{--gg-ink:#0e1734;--gg-soft:#5a6383;--gg-paper:#f7f8fb;--gg-surface:#fff;--gg-line:rgba(14,23,52,.12);--gg-accent:#3b54c4;--gg-bar:#0e1734;--gg-tint:#e7ecf6}
@@ -151,7 +152,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 <main>
 <div class="top">
   <div>
-    <h1>CV Risk Decision Tool <span style="color:#63708a">v34</span></h1>
+    <h1>CV Risk Decision Tool <span style="color:#63708a">v35</span></h1>
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   </div>
   <div class="badge">PREVENT is calculated in your browser. This page does not send any entered data to an outside service. Race-free MESA with CAC is calculated in this browser from published coefficients.</div>
@@ -170,24 +171,30 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
     <div><label>LDL-C (mg/dL)</label><input id="ldl" type="number"><div class="hint">Used for treatment guidance. Never altered.</div></div>
     <div><label>Triglycerides (mg/dL)</label><input id="tg" type="number"></div>
     <div><label>BMI (kg/m²)</label><input id="bmi" type="number"></div>
-    <div><label>Lp(a) (nmol/L)</label><input id="lpa" type="number" min="0"><div class="hint">Values reported as &lt;X are parsed as X for threshold logic (e.g. &lt;10 → 10).</div></div>
-    <div><label>ApoB (mg/dL)</label><input id="apob" type="number" min="0"></div>
-    <div><label>hsCRP (mg/L)</label><input id="hscrp" type="number" min="0" step="0.1"></div>
     <div style="display:none"><label>HbA1c (%)</label><input id="a1c" type="number" min="3" max="20" step="0.1"><div class="hint">Optional PREVENT predictor.</div></div>
     <div style="display:none"><label>UACR (mg/g)</label><input id="uacr" type="number" min="0" max="25000" step="0.1"><div class="hint">Optional PREVENT predictor.</div></div>
     <div style="display:none"><label>SDI decile (1-10)</label><input id="sdi" type="number" min="1" max="10" step="1"><div class="hint">Optional PREVENT predictor. ZIP to SDI is not guessed.</div></div>
   </div>
   <div class="divider"></div>
-  <div class="grid3">
-    <div><label>Diabetes</label><select id="dm"><option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option></select></div>
-    <div><label>Current cigarette smoking</label><select id="smoke"><option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option></select></div>
-    <div><label>Antihypertensive treatment</label><select id="bptx"><option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option></select></div>
+  <label>Diabetes, current smoker, antihypertensive treatment, current statin use</label>
+  <div class="row" style="margin-top:6px">
+    <button type="button" class="chip tri" data-sel="dm" data-label="Diabetes" onclick="triToggle(this)"></button>
+    <button type="button" class="chip tri" data-sel="smoke" data-label="Current smoker" onclick="triToggle(this)"></button>
+    <button type="button" class="chip tri" data-sel="bptx" data-label="Antihypertensive treatment" onclick="triToggle(this)"></button>
+    <button type="button" class="chip tri" data-sel="statinUse" data-label="Current statin use" onclick="triToggle(this)"></button>
+  </div>
+  <div class="hint">Tap to switch between Unknown, Yes, and No. PREVENT needs an answer for all four. Nonstatin drugs alone do not count as statin use.</div>
+  <div style="display:none">
+    <select id="dm"><option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option></select>
+    <select id="smoke"><option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option></select>
+    <select id="bptx"><option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option></select>
+    <select id="statinUse"><option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option></select>
   </div>
 </div>
 
 <div class="card">
   <h2>2. Clinical context and CAC</h2>
-  <div class="grid3">
+  <div class="grid2">
     <div>
       <label>Prevention setting</label>
       <div class="row">
@@ -198,28 +205,42 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
       <div class="hint">PREVENT and MESA are primary-prevention risk calculators.</div>
     </div>
     <div>
-      <label>Actual CAC score (Agatston)</label>
-      <input id="cac" type="number" min="0" step="1" placeholder="Enter 0, 12, 186, 900..." oninput="syncCACFromNumber();calculateSoft()">
-      <div class="hint"><b>Enter 0 when CAC is zero.</b> Any numeric value, including 0, can trigger race-free MESA if the other required inputs are known.</div>
+      <label>Coronary artery calcium (CAC) score available?</label>
+      <div class="row">
+        <button id="cacYes" class="chip" onclick="setHasCAC(true)">Yes</button>
+        <button id="cacNo" class="chip" onclick="setHasCAC(false)">No</button>
+      </div>
+      <div class="hint">Yes shows the CAC fields. No clears them.</div>
     </div>
-    <div>
-      <label>If exact CAC is not available</label>
-      <select id="cacQual" onchange="calculateSoft()">
-        <option value="unknown">Not known</option>
-        <option value="zero">Reported CAC 0</option>
-        <option value="mild">Reported CAC 1-99</option>
-        <option value="strong">Reported CAC ≥100 / ≥75th percentile</option>
-      </select>
-      <div class="hint">Qualitative CAC can inform treatment guidance, but MESA is not calculated without an actual Agatston score.</div>
+  </div>
+  <div id="cacDetails" class="hidden">
+    <div class="divider"></div>
+    <div class="grid3">
+      <div>
+        <label>Actual CAC score (Agatston)</label>
+        <input id="cac" type="number" min="0" step="1" placeholder="Enter 0, 12, 186, 900..." oninput="syncCACFromNumber();calculateSoft()">
+        <div class="hint"><b>Enter 0 when CAC is zero.</b> Any numeric value, including 0, can trigger race-free MESA if the other required inputs are known.</div>
+      </div>
+      <div>
+        <label>If exact CAC is not available (reported)</label>
+        <select id="cacQual" onchange="calculateSoft()">
+          <option value="unknown">Not known</option>
+          <option value="zero">Reported CAC 0</option>
+          <option value="mild">Reported CAC 1-99</option>
+          <option value="strong">Reported CAC ≥100 / ≥75th percentile</option>
+        </select>
+        <div class="hint">MESA is not calculated without an actual Agatston score.</div>
+      </div>
+      <div>
+        <label>Family history of heart attack for MESA</label>
+        <select id="fhhx"><option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option></select>
+        <div class="hint">MESA definition: heart attack in a parent, sibling, or child.</div>
+      </div>
     </div>
+    <div class="hint" style="margin-top:10px">Current statin use (from section 1): <b id="cacStatinNote">Unknown</b>. MESA counts any lipid-lowering medication from section 4.</div>
   </div>
   <div class="divider"></div>
   <div class="grid3">
-    <div>
-      <label>Family history of heart attack for MESA</label>
-      <select id="fhhx"><option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option></select>
-      <div class="hint">MESA definition: heart attack in a parent, sibling, or child.</div>
-    </div>
     <div>
       <label>Pregnancy / reproductive status</label>
       <select id="repro" onchange="calculateSoft()">
@@ -246,10 +267,21 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
     <button id="rfAncestry" class="chip" onclick="toggleChip(this)">South Asian / Filipino ancestry</button>
     <button id="rfRepro" class="chip" onclick="toggleChip(this)">Preeclampsia / premature menopause</button>
   </div>
+
 </div>
 
 <div class="card">
-  <h2>3. Lipid treatment context</h2>
+  <h2>3. Other markers (clinician context)</h2>
+  <div class="hint">These are not PREVENT inputs. They are shown for context and treatment discussion only.</div>
+  <div class="grid3" style="margin-top:10px">
+    <div><label>Lp(a) (nmol/L)</label><input id="lpa" type="number" min="0" oninput="calculateSoft()"><div class="hint">Values reported as &lt;X are parsed as X for threshold logic (e.g. &lt;10 → 10).</div></div>
+    <div><label>ApoB (mg/dL)</label><input id="apob" type="number" min="0" oninput="calculateSoft()"></div>
+    <div><label>hsCRP (mg/L)</label><input id="hscrp" type="number" min="0" step="0.1" oninput="calculateSoft()"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>4. Lipid treatment context</h2>
   <div class="row" style="margin-bottom:12px">
     <button id="statinIntol" class="chip danger" onclick="toggleChip(this)">Prior statin intolerance</button>
     <button id="ezIntol" class="chip danger" onclick="toggleChip(this)">Prior ezetimibe intolerance</button>
@@ -276,15 +308,6 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
       </select>
     </div>
     <div><label>Dose / regimen</label><input id="dose" placeholder="e.g. 20 mg daily"></div>
-  </div>
-  <div class="grid2" style="margin-top:10px">
-    <div>
-      <label>Current statin use for PREVENT</label>
-      <select id="statinUse" onchange="calculateSoft()">
-        <option value="">Unknown / not entered</option><option value="0">No</option><option value="1">Yes</option>
-      </select>
-      <div class="hint">PREVENT uses current statin use. Nonstatins alone do not count as statin use.</div>
-    </div><div></div>
   </div>
   <div style="margin-top:14px"><button class="btn primary" onclick="calculate()">Calculate / update</button></div>
 </div>
@@ -480,6 +503,7 @@ function syncStatinUse(){
   const m=$('med').value;
   if(isStatin(m)) $('statinUse').value='1';
   else if(m==='none' || (m!=='unknown' && !isStatin(m))) $('statinUse').value='0';
+  renderTri();
 }
 function syncCACFromNumber(){
   const c=n('cac');
@@ -537,10 +561,12 @@ function requiredMissing(p){
 function highlightMissing(p){
   const ids=['age','sex','sbp','egfr','tc','hdl','bmi','dm','smoke','bptx','statinUse'];
   ids.forEach(id=>$(id).classList.remove('missing'));
+  document.querySelectorAll('.tri').forEach(b=>b.classList.remove('missing'));
   if(p.prevention!=='primary'){ $('missingSummary').classList.remove('show'); return; }
   const map={age:'age',sex:'sex',sbp:'sbp','eGFR':'egfr','total cholesterol':'tc','HDL-C':'hdl','BMI':'bmi','diabetes status':'dm','smoking status':'smoke','BP treatment status':'bptx','statin use':'statinUse'};
   const miss=requiredMissing(p);
   miss.forEach(x=>$(map[x])?.classList.add('missing'));
+  document.querySelectorAll('.tri').forEach(b=>{const k=Object.keys(map).find(x=>map[x]===b.dataset.sel);b.classList.toggle('missing',!!k&&miss.includes(k))});
   const box=$('missingSummary');
   if(miss.length){box.textContent='Required for a complete PREVENT calculation: '+miss.join(', ')+'.';box.classList.add('show')}
   else box.classList.remove('show');
@@ -979,6 +1005,28 @@ async function calculate(){
   $('results').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function calculateSoft(){if($('results').style.display==='block')calculate()}
+function triState(v){return v===''||v==null?'Unknown':(v==='1'?'Yes':'No')}
+function renderTri(){
+  document.querySelectorAll('.tri').forEach(b=>{
+    const v=$(b.dataset.sel).value;
+    b.innerHTML=`${b.dataset.label}: <b>${triState(v)}</b>`;
+    b.classList.toggle('on',v==='1');
+    b.classList.toggle('off',v==='0');
+  });
+  $('cacStatinNote').textContent=triState($('statinUse').value);
+}
+function triToggle(b){
+  const s=$(b.dataset.sel), cur=s.value;
+  s.value=cur===''?'1':(cur==='1'?'0':'');
+  renderTri(); calculateSoft();
+}
+function setHasCAC(yes){
+  $('cacYes').classList.toggle('on',yes);
+  $('cacNo').classList.toggle('on',!yes);
+  $('cacDetails').classList.toggle('hidden',!yes);
+  if(!yes){ $('cac').value=''; $('cacQual').value='unknown'; }
+  calculateSoft();
+}
 function setv(id,v){if(v!==null&&v!==undefined&&v!=='')$(id).value=String(v).trim()}
 function clearAll(){
   ['age','sbp','egfr','tc','hdl','ldl','tg','bmi','lpa','apob','hscrp','a1c','uacr','sdi','cac','dose','bpmednames'].forEach(id=>$(id).value='');
@@ -987,8 +1035,10 @@ function clearAll(){
   preventionState='primary';['prevPrimary','prevSecondary','prevVeryHigh'].forEach(id=>$(id).classList.remove('on'));$('prevPrimary').classList.add('on');
   ['rfHiv','rfCkd','rfFh','rfFam','rfInflam','rfAncestry','rfRepro','statinIntol','ezIntol'].forEach(id=>$(id).classList.remove('on'));
   $('results').style.display='none';$('missingSummary').classList.remove('show');
+  renderTri();setHasCAC(false);
   lastMesa=null;
 }
+renderTri();
 </script>
 <div id="gg-ft" role="contentinfo"><div class="in"><span>© 2026 Gennady Gelman · Personal site, not affiliated with any employer.</span><a href="mailto:me@gennadygelman.com">me@gennadygelman.com</a></div></div><script src="/js/toc.js?v=7" defer></script>
 <script src="/js/search.js?v=1" defer></script>
