@@ -152,7 +152,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 <main>
 <div class="top">
   <div>
-    <h1>CV Risk Decision Tool <span style="color:#63708a">v35</span></h1>
+    <h1>CV Risk Decision Tool <span style="color:#63708a">v36</span></h1>
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   </div>
   <div class="badge">PREVENT is calculated in your browser. This page does not send any entered data to an outside service. Race-free MESA with CAC is calculated in this browser from published coefficients.</div>
@@ -447,6 +447,22 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 
       <div class="evidence-group">
         <h3>Coronary calcium &amp; MESA</h3>
+        <div class="source">
+          <a href="https://www.ahajournals.org/doi/10.1161/JAHA.125.047013" target="_blank" rel="noopener noreferrer">Reevaluating the Use of Race/Ethnicity in the MESA Risk Score</a>
+          <p>White et al., J Am Heart Assoc, 2026. Source of the race-free MESA with CAC coefficients (Table 3) used on this page. Uses the corrected age-by-family-history interaction.</p>
+        </div>
+        <div class="source">
+          <a href="https://www.ahajournals.org/doi/suppl/10.1161/JAHA.125.047013" target="_blank" rel="noopener noreferrer">Supplemental material for the race-free MESA article</a>
+          <p>Validation tables and calibration plots. It does not contain the model coefficients.</p>
+        </div>
+        <div class="source">
+          <a href="https://doi.org/10.1161/circ.150.suppl_1.4142041" target="_blank" rel="noopener noreferrer">Re-evaluating the Use of Race/Ethnicity in the MESA Risk Score (abstract)</a>
+          <p>White et al., Circulation, 2024. Earlier conference abstract reporting the race-free MESA score's performance.</p>
+        </div>
+        <div class="source">
+          <a href="https://mesa-nhlbi.org/node/871" target="_blank" rel="noopener noreferrer">NHLBI race-free MESA risk score page</a>
+          <p>Official project page and link to NHLBI's race-free calculator. That calculator runs on NHLBI's server, not on this page.</p>
+        </div>
         <div class="source">
           <a href="https://jamanetwork.com/journals/jama/article-abstract/2853347" target="_blank" rel="noopener noreferrer">CAC Added to the PREVENT-ASCVD Equations</a>
           <p>Huang et al., JAMA, 2026. Finds that CAC provides its greatest reclassification value in borderline- and intermediate-risk patients.</p>
@@ -915,13 +931,23 @@ function patientMarkerParagraphs(p){
   }
   return out;
 }
+function patientCacParagraph(p){
+  if(p.cac===0) return 'Your coronary artery calcium score is 0. This means no calcified plaque was seen. That is reassuring for near-term heart risk, but it does not remove all risk, so the rest of your plan still matters.';
+  if(p.cac!=null&&p.cac>0){
+    if(p.cac<100) return `Your coronary artery calcium score is ${p.cac}. This shows a small amount of calcified plaque in the arteries that supply the heart. It adds information to your risk estimate and supports keeping cholesterol, blood pressure, and blood sugar under control.`;
+    return `Your coronary artery calcium score is ${p.cac}. This shows a meaningful amount of calcified plaque in the arteries that supply the heart. It means your heart risk may be higher than the standard estimate alone shows, and it supports a stronger focus on cholesterol, blood pressure, blood sugar, and smoking.`;
+  }
+  if(p.cacCat==='zero') return 'Your coronary artery calcium score was reported as 0. That is reassuring for near-term heart risk, but it does not remove all risk.';
+  if(p.cacCat==='mild') return 'Your coronary artery calcium score was reported as between 1 and 99. This shows a small amount of calcified plaque, which adds information to your risk estimate.';
+  if(p.cacCat==='strong') return 'Your coronary artery calcium score was reported as 100 or higher, or at or above the 75th percentile. This shows a meaningful amount of calcified plaque and supports a stronger focus on the important risk factors.';
+  return null;
+}
 function patientMessage(p,rr,ascvdRisk){
   if(p.prevention==='primary'&&!rr) return 'I do not yet have enough information to prepare an accurate cardiovascular risk letter. Please review the missing values above.';
 
   const paragraphs=[];
   if(p.prevention==='primary'){
     let risk=`Your estimated chance of a heart attack, stroke, or another artery-related cardiovascular event in the next 10 years is ${pct(rr.ascvd10)}. This is in the ${band(rr.ascvd10).toLowerCase()} range.`;
-    if(p.age<=59&&Number.isFinite(rr.ascvd30)&&rr.ascvd30>=10) risk+=` Your estimated 30-year chance is ${pct(rr.ascvd30)}, which helps show longer-term risk that may not appear in the 10-year number.`;
     risk+=' These estimates help guide prevention but cannot predict exactly what will happen to you.';
     paragraphs.push(risk);
   }else{
@@ -934,8 +960,7 @@ function patientMessage(p,rr,ascvdRisk){
   const lipid=patientLipidParagraph(p,ascvdRisk); if(lipid) treatment.push(lipid);
   if(treatment.length) paragraphs.push(treatment.join(' '));
 
-  if(p.cac===0) paragraphs.push('Your coronary artery calcium score is 0. This means no calcified plaque was seen and is reassuring for near-term coronary risk, but it does not eliminate all risk.');
-  else if(p.cac!=null&&p.cac>0) paragraphs.push(`Your coronary artery calcium score is ${p.cac}. This confirms calcified plaque in the arteries supplying the heart and supports consistent long-term control of cholesterol and blood pressure, as well as smoking and diabetes when present.`);
+  const cacPara=patientCacParagraph(p); if(cacPara) paragraphs.push(cacPara);
 
   paragraphs.push(...patientMarkerParagraphs(p));
 
