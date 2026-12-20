@@ -152,7 +152,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 <main>
 <div class="top">
   <div>
-    <h1>CV Risk Decision Tool <span style="color:#63708a">v36</span></h1>
+    <h1>CV Risk Decision Tool <span style="color:#63708a">v37</span></h1>
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   </div>
   <div class="badge">PREVENT is calculated in your browser. This page does not send any entered data to an outside service. Race-free MESA with CAC is calculated in this browser from published coefficients.</div>
@@ -400,6 +400,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 <div class="card patient">
   <div class="kicker">Patient output</div>
   <h2 style="margin-top:4px">Patient letter</h2>
+  <div class="row" style="margin-bottom:8px"><button class="chip" type="button" onclick="copyLetter()">Copy letter text</button><span id="copyStatus" class="small"></span></div>
   <textarea id="patientText" style="min-height:390px"></textarea>
   <div class="small" style="margin-top:7px">Patient output uses PREVENT for overall cardiovascular risk. MESA stays clinician-facing because it predicts a different coronary endpoint.</div>
 </div>
@@ -942,6 +943,17 @@ function patientCacParagraph(p){
   if(p.cacCat==='strong') return 'Your coronary artery calcium score was reported as 100 or higher, or at or above the 75th percentile. This shows a meaningful amount of calcified plaque and supports a stronger focus on the important risk factors.';
   return null;
 }
+function patientCacStrokeParagraph(p,rr){
+  if(!(p.cac===0||p.cacCat==='zero')) return null;
+  if(p.prevention!=='primary'||!rr||!(rr.ascvd10>=5)) return null;
+  return `Your calcium score is 0, but your PREVENT estimate is ${pct(rr.ascvd10)}. These two numbers measure different things. The calcium score looks only at plaque in the heart arteries, so it is reassuring for the heart. The PREVENT estimate also includes stroke, which the calcium score does not measure, and it uses your other risk factors. When the PREVENT estimate is high enough to recommend a cholesterol medicine, I usually follow it, even with a calcium score of 0. We can talk through what this means for you in clinic.`;
+}
+function copyLetter(){
+  const t=$('patientText'), st=$('copyStatus');
+  const done=()=>{st.textContent='Copied.'};
+  const fallback=()=>{t.focus();t.select();try{document.execCommand('copy');done()}catch(e){st.textContent='Could not copy. Select the text and copy it manually.'}};
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t.value).then(done,fallback)}else fallback();
+}
 function patientMessage(p,rr,ascvdRisk){
   if(p.prevention==='primary'&&!rr) return 'I do not yet have enough information to prepare an accurate cardiovascular risk letter. Please review the missing values above.';
 
@@ -961,6 +973,7 @@ function patientMessage(p,rr,ascvdRisk){
   if(treatment.length) paragraphs.push(treatment.join(' '));
 
   const cacPara=patientCacParagraph(p); if(cacPara) paragraphs.push(cacPara);
+  const cacStroke=patientCacStrokeParagraph(p,rr); if(cacStroke) paragraphs.push(cacStroke);
 
   paragraphs.push(...patientMarkerParagraphs(p));
 
