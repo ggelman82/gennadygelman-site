@@ -88,7 +88,9 @@ textarea{min-height:118px;resize:vertical}
 .missing{border:2px solid #d92d20!important;background:#fff1f0!important}
 #missingSummary{display:none;border:1px solid #e08c84;background:#fff1f0;color:#8f1d16;border-radius:11px;padding:10px 12px;margin:12px 0;font-size:12px;font-weight:700}
 #missingSummary.show{display:block}
-.step-nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap}
+.cac-ask{border-radius:11px;padding:10px 12px;border:2px solid transparent}
+.cac-ask.needs{border-color:#d92d20;background:#fff1f0}
+.cac-ask.needs label{color:#b42318}
 .footer{font-size:11px;color:#6b7487;text-align:center;padding:18px;line-height:1.5}
 .evidence{padding:0;overflow:hidden}
 .evidence>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 18px;cursor:pointer;font-weight:800;color:#26344f}
@@ -206,8 +208,8 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
       </div>
       <div class="hint">PREVENT and MESA are primary-prevention risk calculators.</div>
     </div>
-    <div>
-      <label>Coronary artery calcium (CAC) score available?</label>
+    <div id="cacAsk" class="cac-ask">
+      <label><b>Required: Coronary artery calcium (CAC) score available?</b></label>
       <div class="row">
         <button id="cacYes" class="chip" onclick="setHasCAC(true)">Yes</button>
         <button id="cacNo" class="chip" onclick="setHasCAC(false)">No</button>
@@ -1039,27 +1041,10 @@ async function updateMesa(p){
   status.textContent='Race-free MESA with CAC calculated on this device. No data was sent.';
   vals.classList.remove('hidden');
 }
-// Step flow: PREVENT inputs, then clinical context and CAC, then other markers, then lipid treatment. Calculate runs only from the last step.
-const STEP_GROUPS=[['pasteCard','step1'],['step2'],['step3'],['step4']];
-function showStep(i,scroll=true){
-  STEP_GROUPS.forEach((g,k)=>g.forEach(id=>{const el=$(id); if(el) el.style.display=k===i?'':'none'}));
-  $('results').style.display='none';
-  if(scroll){const first=$(STEP_GROUPS[i][STEP_GROUPS[i].length-1]); if(first) first.scrollIntoView({behavior:'smooth',block:'start'})}
-}
 function calculateNow(){
   const p=getP(); const miss=requiredMissing(p);
-  if(miss.length){ highlightMissing(p); showStep(0); return; }
+  if(miss.length){ highlightMissing(p); $('step1').scrollIntoView({behavior:'smooth',block:'start'}); return; }
   calculate(true);
-}
-function addStepNav(){
-  STEP_GROUPS.forEach((g,i)=>{
-    const card=$(g[g.length-1]); if(!card) return;
-    const nav=document.createElement('div'); nav.className='step-nav';
-    const back=i>0?`<button class="chip" type="button" onclick="showStep(${i-1})">Back</button>`:'<span></span>';
-    const next=i<STEP_GROUPS.length-1?`<button class="btn primary" type="button" onclick="showStep(${i+1})">Next</button>`:'<span></span>';
-    nav.innerHTML=back+next;
-    card.appendChild(nav);
-  });
 }
 async function calculate(scroll=true){
   const p=getP();highlightMissing(p);$('results').style.display='block';
@@ -1087,11 +1072,13 @@ function triToggle(b){
   s.value=cur===''?'1':(cur==='1'?'0':'');
   renderTri(); calculateSoft();
 }
+function updateCacAsk(){const w=$('cacAsk');if(w)w.classList.toggle('needs',!$('cacYes').classList.contains('on')&&!$('cacNo').classList.contains('on'))}
 function setHasCAC(yes){
   $('cacYes').classList.toggle('on',yes);
   $('cacNo').classList.toggle('on',!yes);
   $('cacDetails').classList.toggle('hidden',!yes);
   if(!yes){ $('cac').value=''; $('cacQual').value='unknown'; }
+  updateCacAsk();
   calculateSoft();
 }
 function setv(id,v){if(v!==null&&v!==undefined&&v!=='')$(id).value=String(v).trim()}
@@ -1106,7 +1093,7 @@ function clearAll(){
   lastMesa=null;
 }
 renderTri();
-addStepNav();showStep(0,false);
+updateCacAsk();
 </script>
 <div id="gg-ft" role="contentinfo"><div class="in"><span>© 2026 Gennady Gelman · Personal site, not affiliated with any employer.</span><a href="mailto:me@gennadygelman.com">me@gennadygelman.com</a></div></div><script src="/js/toc.js?v=7" defer></script>
 <script src="/js/search.js?v=1" defer></script>
