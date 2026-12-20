@@ -122,7 +122,7 @@ textarea{min-height:118px;resize:vertical}
 .whatif{margin-top:15px;border-top:1px solid var(--line);padding-top:14px}.whatgrid{display:flex;gap:8px;flex-wrap:wrap}.what{border:1px solid #c8d0df;background:#fff;border-radius:9px;padding:8px 10px;cursor:pointer;font-size:12px}.what.on{background:#e9efff;border-color:#7590e9;color:#173a9a;font-weight:800}.impact{margin-top:10px;padding:11px 12px;background:#eef5ff;border-radius:10px;color:#294c9d;font-size:13px;font-weight:750}.teach{font-size:11px;color:var(--muted);line-height:1.4;margin-top:8px}.engine-note{font-size:10px;color:#7b8496;margin-top:13px;line-height:1.4}
 @media(max-width:760px){.compare{grid-template-columns:1fr}.ideal-values{grid-template-columns:1fr}.ideal-head{display:block}}
 
-.tri.on{background:#e8f5e9;border-color:#2e7d32;color:#1b5e20;font-weight:700}.tri.off{background:#fdecea;border-color:#c62828;color:#8a1c1c;font-weight:700}
+.tri.on{background:#fff8e1;border-color:#f9a825;color:#7a5200;font-weight:700}.tri.off{background:#e8f5e9;border-color:#2e7d32;color:#1b5e20;font-weight:700}
 </style>
 <script>document.documentElement.dataset.theme='light'</script><style id="gg-skin">
 :root{--gg-ink:#0e1734;--gg-soft:#5a6383;--gg-paper:#f7f8fb;--gg-surface:#fff;--gg-line:rgba(14,23,52,.12);--gg-accent:#3b54c4;--gg-bar:#0e1734;--gg-tint:#e7ecf6}
@@ -155,7 +155,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 <main>
 <div class="top">
   <div>
-    <h1>CV Risk Decision Tool <span style="color:#63708a">v37 local</span></h1>
+    <h1>CV Risk Decision Tool <span style="color:#63708a">v38 local</span></h1>
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   <div class="small" style="margin-top:6px">Want the chart paste box? <a href="/tools/cv-risk/downloads/cv-risk-local.html" download>Download the local version with the parser</a>. It runs on your own computer and sends nothing anywhere. Do not paste patient data into this public page.</div>
   </div>
@@ -1127,6 +1127,9 @@ async function updateMesa(p){
   status.textContent='Race-free MESA with CAC calculated on this device. No data was sent.';
   vals.classList.remove('hidden');
 }
+function refreshMissing(){highlightMissing(getP())}
+document.addEventListener('input',refreshMissing);
+document.addEventListener('change',refreshMissing);
 function calculateNow(){
   const p=getP(); const miss=requiredMissing(p);
   if(miss.length){ highlightMissing(p); $('step1').scrollIntoView({behavior:'smooth',block:'start'}); return; }
@@ -1156,7 +1159,7 @@ function renderTri(){
 function triToggle(b){
   const s=$(b.dataset.sel), cur=s.value;
   s.value=cur===''?'1':(cur==='1'?'0':'');
-  renderTri(); calculateSoft();
+  renderTri(); refreshMissing(); calculateSoft();
 }
 function updateCacAsk(){const w=$('cacAsk');if(w)w.classList.toggle('needs',!$('cacYes').classList.contains('on')&&!$('cacNo').classList.contains('on'))}
 function setHasCAC(yes){
@@ -1262,6 +1265,7 @@ function parseAndCalculate(){
   if(/\bfamilial\s+hypercholesterolemia\b|\bFH\b/i.test(raw))$('rfFh').classList.add('on');
   renderTri();
   $("results").style.display="none";
+  refreshMissing();
   document.getElementById("step1").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function setv(id,v){if(v!==null&&v!==undefined&&v!=='')$(id).value=String(v).trim()}
@@ -1277,6 +1281,7 @@ function clearAll(){
 }
 renderTri();
 updateCacAsk();
+refreshMissing();
 </script>
 <div id="gg-ft" role="contentinfo"><div class="in"><span>© 2026 Gennady Gelman · Personal site, not affiliated with any employer.</span><a href="mailto:me@gennadygelman.com">me@gennadygelman.com</a></div></div></body>
 </html>
