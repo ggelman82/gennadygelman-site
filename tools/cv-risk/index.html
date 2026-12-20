@@ -151,10 +151,10 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 <main>
 <div class="top">
   <div>
-    <h1>CV Risk Decision Tool <span style="color:#63708a">v32</span></h1>
+    <h1>CV Risk Decision Tool <span style="color:#63708a">v33</span></h1>
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   </div>
-  <div class="badge">PREVENT is calculated in your browser. This page does not send any entered data to an outside service. The MESA CAC calculation is turned off here.</div>
+  <div class="badge">PREVENT is calculated in your browser. This page does not send any entered data to an outside service. Race-free MESA with CAC is calculated in this browser from published coefficients.</div>
 </div>
 
 <div class="card">
@@ -326,9 +326,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
   <div id="mesaStatus" class="small"></div>
   <div id="mesaValues" class="mesa-grid hidden">
     <div class="mesa-stat"><span>Using actual CAC</span><b id="mesaWith">—</b><div id="mesaWithNote" class="small"></div></div>
-    <div class="mesa-stat"><span>Without considering CAC</span><b id="mesaWithout">—</b><div class="small">Same MESA risk-factor profile, excluding the CAC result.</div></div>
   </div>
-  <div id="mesaDelta" class="alert info hidden"></div>
   <div class="small" style="margin-top:10px">MESA predicts CHD, not the same endpoint as PREVENT ASCVD or total CVD. Do not compare the percentages as if they were interchangeable.</div>
 </div>
 
@@ -445,7 +443,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 
 <div class="footer">
   <strong>For clinician use only.</strong> Decision support, not a substitute for clinical judgment. PREVENT is used for primary prevention. Established ASCVD follows the secondary-prevention pathway. Pregnancy and lactation require medication-specific review.<br>
-  PREVENT engine: base 10-year equations written for this site from the coefficients in the AHA PREVENT supplement (January 2024). The 30-year and add-on PREVENT models are not shown on this page until the complete PREVENT code is available for me to build from. Race-free MESA CAC calculation is turned off on this page; no entered data is sent to an outside service.<br><br>
+  PREVENT engine: base 10-year equations written for this site from the coefficients in the AHA PREVENT supplement (January 2024). The 30-year and add-on PREVENT models are not shown on this page until the complete PREVENT code is available for me to build from. Race-free MESA with CAC is calculated in your browser from the uncentered Table 3 coefficients of White et al., J Am Heart Assoc 2026 (DOI 10.1161/JAHA.125.047013), with the corrected Age × known family history term. Valid for ages 45 to 84 with an actual Agatston score. No entered data is sent to an outside service.<br><br>
   <p>The PREVENT™ equations were developed by select members of the American Heart Association Cardiovascular-Kidney-Metabolic Scientific Advisory Group. The risk equations were derived and validated in a large, diverse sample of over 6 million individuals. [1], [2]</p>
   <p>[1] Khan SS, Matsushita K, Sang Y, et al. Development and Validation of the American Heart Association Predicting Risk of Cardiovascular Disease EVENTs (PREVENT™) Equations. Circulation 2023. DOI: 10.1161/CIRCULATIONAHA.123.067626.<br>
   [2] Khan SS, Coresh J, Pencina MJ, et al. Novel Prediction Equations for Absolute Risk Assessment of Total Cardiovascular Disease Incorporating Cardiovascular-Kidney-Metabolic Health: A Scientific Statement From the American Heart Association. Circulation 2023;148(24):1982-2004. DOI: 10.1161/CIR.0000000000001191.</p>
@@ -924,7 +922,7 @@ function mesaRequiredMissing(p){
   const miss=[];
   if(p.prevention!=='primary') miss.push('primary-prevention setting');
   if(p.cac===null) miss.push('actual CAC score');
-  if(p.age===null||p.age<45||p.age>85) miss.push('age 45-85');
+  if(p.age===null||p.age<45||p.age>84) miss.push('age 45-84');
   if(p.sex===null) miss.push('sex');
   if(p.dm===null) miss.push('diabetes status');
   if(p.smoking===null) miss.push('smoking status');
@@ -943,45 +941,32 @@ function parseMesaNumber(x){
   return m?Number(m[0]):null;
 }
 async function updateMesa(p){
-  const card=$('mesaCard'), vals=$('mesaValues'), delta=$('mesaDelta'), status=$('mesaStatus');
+  const card=$('mesaCard'), vals=$('mesaValues'), status=$('mesaStatus');
   const wantsMesa=p.cac!==null || p.cacCat!=='unknown';
   if(!wantsMesa){card.classList.add('hidden');lastMesa=null;return}
-  card.classList.remove('hidden');vals.classList.add('hidden');delta.classList.add('hidden');
+  card.classList.remove('hidden');vals.classList.add('hidden');
   const miss=mesaRequiredMissing(p);
   if(miss.length){
     status.innerHTML=`MESA not calculated. Needed: <b>${miss.join(', ')}</b>.`;
     lastMesa=null;return;
   }
-  // External MESA request disabled: this page must not send patient data off the device.
-  status.textContent='MESA CAC calculation is turned off on this page. No data is sent to an outside service.';
-  lastMesa=null;return;
+  // Local calculation only. Coefficients: White et al., JAHA 2026, Table 3 (uncentered), with the corrected Age x known family history term.
+  // sex: 1 = female, 0 = male on this page. Natural log for log(CAC+1).
   const seq=++mesaRequestSeq;
-  const g=p.sex===1?'f':'m';
+  const male=p.sex===0?1:0;
   const lipid=isLipidLowering(p.med)?1:0;
-  const url=`https://tools.mesa-nhlbi.org/MESACHDRiskCoronaryAge/api/score-norace/${g}/${Math.round(p.age)}/${p.dm}/${p.smoking}/${p.fhhx}/${Math.round(p.tcActual)}/${Math.round(p.hdl)}/${p.sbp}/${lipid}/${p.bptreat}/${p.cac}`;
-  try{
-    const res=await fetch(url,{headers:{Accept:'application/json'}});
-    if(!res.ok) throw new Error('HTTP '+res.status);
-    const data=await res.json();
-    if(seq!==mesaRequestSeq)return;
-    const withCAC=parseMesaNumber(data.cac_riskscore ?? data.CAC_RiskScore ?? data.cacRiskScore);
-    const withoutCAC=parseMesaNumber(data.nocac_riskscore ?? data.NoCAC_RiskScore ?? data.nocacRiskScore);
-    if(withCAC===null||withoutCAC===null) throw new Error('Unexpected MESA response');
-    lastMesa={withCAC,withoutCAC};
-    $('mesaWith').textContent=withCAC.toFixed(1)+'%';
-    $('mesaWithout').textContent=withoutCAC.toFixed(1)+'%';
-    $('mesaWithNote').textContent=`CAC ${p.cac} Agatston included.`;
-    const d=withCAC-withoutCAC;
-    if(Math.abs(d)<0.05) delta.textContent='The CAC result produces little change in the MESA 10-year CHD estimate.';
-    else if(d<0) delta.textContent=`CAC ${p.cac} lowers the MESA 10-year CHD estimate by ${Math.abs(d).toFixed(1)} percentage points compared with the same profile without CAC.`;
-    else delta.textContent=`CAC ${p.cac} raises the MESA 10-year CHD estimate by ${d.toFixed(1)} percentage points compared with the same profile without CAC.`;
-    status.textContent='Official race-free MESA calculation completed.';
-    vals.classList.remove('hidden');delta.classList.remove('hidden');
-  }catch(err){
-    console.error(err);
-    lastMesa=null;
-    status.innerHTML='The race-free MESA service could not be reached from this browser. PREVENT and the rest of the decision support are still available. You can verify the MESA result using the official MESA calculator.';
-  }
+  const lc=Math.log(p.cac+1);
+  const age=p.age, tc=p.tcActual, hdl=p.hdl, sbp=p.sbp, htn=p.bptreat, smk=p.smoking, dm=p.dm, fh=p.fhhx;
+  const B=0.028*age-0.195*male+0.506*lc+1.658*lipid+0.389*dm+1.522*fh+0.944*htn+0.928*smk+0.002*tc-0.012*hdl+0.017*sbp
+    -0.018*age*fh-0.019*age*lipid+0.003*tc*male-0.006*sbp*htn-0.054*lc*lipid-0.001*lc*sbp-0.111*lc*smk;
+  const withCAC=100*(1-Math.pow(0.9997573857,Math.exp(B)));
+  if(seq!==mesaRequestSeq)return;
+  if(!Number.isFinite(withCAC)){lastMesa=null;status.textContent='MESA could not be calculated from these entries.';return}
+  lastMesa={withCAC};
+  $('mesaWith').textContent=withCAC.toFixed(1)+'%';
+  $('mesaWithNote').textContent=`CAC ${p.cac} Agatston included. Calculated in this browser.`;
+  status.textContent='Race-free MESA with CAC calculated on this device. No data was sent.';
+  vals.classList.remove('hidden');
 }
 async function calculate(){
   const p=getP();highlightMissing(p);$('results').style.display='block';
