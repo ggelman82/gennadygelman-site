@@ -499,6 +499,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       {n:'MOLST', ic:'checklist', d:'A medical order for serious illness or frailty: CPR, breathing machines and more.', u:B+'/patients/advance-care-planning/#h6', k:'molst polst dnr do not resuscitate cpr intubation hospice life-sustaining treatment'},
       {n:'File of Life and your health summary', ic:'medical', d:'Be ready for an emergency with a one-page summary on your refrigerator.', u:B+'/patients/advance-care-planning/#h7', k:'file of life emergency medication list refrigerator paramedics organ donor'}
     ]},
+    {id:'hypertension', p:'/patients/hypertension/', t:'#f6e2e6', n:'High blood pressure', i:'What high blood pressure is, how I diagnose it, and how we treat it: lifestyle, medicines and follow-up.', items:[
+      {f:true, tint:'#f6e2e6', n:'What it is and why it matters', ic:'checklist', d:'Blood pressure categories, what the two numbers mean, and the damage it can do.', u:B+'/patients/hypertension/#h01-h', k:'hypertension high blood pressure categories systolic diastolic stroke heart kidney'},
+      {n:'Lifestyle first', ic:'leaf', d:'Salt, potassium, weight, exercise, alcohol, sleep, smoking and stress.', u:B+'/patients/hypertension/#h06-h', k:'salt sodium potassium exercise alcohol sleep weight blood pressure diet dash'},
+      {n:'Medicines and when to start', ic:'pill', d:'When treatment starts, the main classes, and what each one does.', u:B+'/patients/hypertension/#h07-h', k:'hypertension medicine thiazide ace inhibitor arb calcium channel blocker when to start'},
+      {n:'Home readings', ic:'tech', d:'How to take a reading at home and bring your log to visits.', u:B+'/patients/hypertension/#h10-h', k:'home blood pressure reading cuff log monitor seated'}
+    ]},
     {id:'cholesterol', p:'/patients/cholesterol/', t:'#f6e6e2', n:'Cholesterol', i:'Your LDL goal, what the numbers mean, how plaque forms, and what really works: food, statins, newer medicines and supplements.', items:[
       {f:true, tint:'#f6e6e2', n:'Find your LDL goal', ic:'checklist', d:'Under 100, 70 or 55: see which goal fits you and how far you are.', u:B+'/patients/cholesterol/#goal', k:'cholesterol ldl goal target hyperlipidemia lipid panel'},
       {n:'LDL, HDL and plaque', ic:'leaf', d:'The delivery trucks, the ratio, and how plaque narrows or blocks an artery.', u:B+'/patients/cholesterol/#ldl-hdl', k:'ldl hdl good bad cholesterol ratio plaque atherosclerosis triglycerides'},
@@ -588,6 +594,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     ai:`<path d="M8 11h26a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H20l-8 7v-7H8a4 4 0 0 1-4-4V15a4 4 0 0 1 4-4z" class="f"/><path d="M38 4l1.6 3.4L43 9l-3.4 1.6L38 14l-1.6-3.4L33 9l3.4-1.6z" fill="currentColor" stroke="none"/><path d="M12 20h16M12 25h10"/>`,
     tech:`<rect x="14" y="13" width="20" height="22" rx="6" class="f"/><rect x="14" y="13" width="20" height="22" rx="6"/><path d="M18 13l1-7h10l1 7M18 35l1 7h10l1-7M18 24h3l2-4 3 8 2-4h3"/>`,
     devices:`<rect x="14" y="13" width="20" height="22" rx="6" class="f"/><rect x="14" y="13" width="20" height="22" rx="6"/><path d="M18 13l1-7h10l1 7M18 35l1 7h10l1-7M18 24h3l2-4 3 8 2-4h3"/>`,
+    hypertension:`<circle cx="24" cy="26" r="15"/><path d="M24 26l6-7"/><path d="M14 26h2M32 26h2M24 13v2"/><circle cx="24" cy="26" r="2" class="f"/>`,
     cholesterol:`<path d="M24 40s-15-9-15-20a8 8 0 0 1 15-4 8 8 0 0 1 15 4c0 11-15 20-15 20z" class="f"/><path d="M24 40s-15-9-15-20a8 8 0 0 1 15-4 8 8 0 0 1 15 4c0 11-15 20-15 20zM12 25h7l3-6 4 11 3-5h7"/>`,
     memory:`<path d="M24 9c-3-3-9-3-11 1-4 0-6 4-4 7-3 2-3 7 0 9-1 4 2 7 6 7 1 3 5 5 9 3z" class="f"/><path d="M24 9c3-3 9-3 11 1 4 0 6 4 4 7 3 2 3 7 0 9 1 4-2 7-6 7-1 3-5 5-9 3zM24 9v27"/>`,
     phone:`<rect x="14" y="5" width="20" height="38" rx="4" class="f"/><path d="M21 37h6"/><path d="M24 14l1.8 4.2 4.2 1.8-4.2 1.8L24 26l-1.8-4.2-4.2-1.8 4.2-1.8z" fill="currentColor" stroke="none"/>`
@@ -609,11 +616,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     words:`<path d="M8 10h32a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H22l-8 7v-7H8a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3z" class="f"/><path d="M13 18h22M13 23h16M13 28h10"/>`,
     kilo:`<rect x="7" y="10" width="34" height="31" rx="4" class="f"/><path d="M7 18h34M16 6v8M32 6v8M17 26l3-2v12M27 24v12M27 31l6-7M29 29l4 7"/>`
   });
-  const ACCENT = {words:'#8a5a1c', kilo:'#5b3fa0',cv:'#c0583b', lab:'#3e6f8f', raf:'#3b54c4', imm:'#2f6b48', ad:'#5b3fa0', dm:'#b0457a', share:'#0e1734', lib:'#8a5a1c', prof:'#3b54c4', acp:'#8a5a1c', pbooks:'#4f7d32',visit:'#2f6b48', vaccines:'#3b54c4', screening:'#2f6b48', memory:'#5b3fa0', cholesterol:'#b3473a', devices:'#3e6f8f', tech:'#3e6f8f', sick:'#c0583b', weight:'#4f7d32', books:'#8a5a1c', ai:'#5b3fa0', phone:'#3e6f8f'};
+  const ACCENT = {hypertension:'#9c2f3a', words:'#8a5a1c', kilo:'#5b3fa0',cv:'#c0583b', lab:'#3e6f8f', raf:'#3b54c4', imm:'#2f6b48', ad:'#5b3fa0', dm:'#b0457a', share:'#0e1734', lib:'#8a5a1c', prof:'#3b54c4', acp:'#8a5a1c', pbooks:'#4f7d32',visit:'#2f6b48', vaccines:'#3b54c4', screening:'#2f6b48', memory:'#5b3fa0', cholesterol:'#b3473a', devices:'#3e6f8f', tech:'#3e6f8f', sick:'#c0583b', weight:'#4f7d32', books:'#8a5a1c', ai:'#5b3fa0', phone:'#3e6f8f'};
   const icon = id => `<svg class="ic" viewBox="0 0 48 48" aria-hidden="true" style="--a:${ACCENT[id]}">${ICONS[id]||''}</svg>`;
 
   function renderPatientSections(){
-    const GROUPS = [['Prepare',['visit']], ['Prevent',['vaccines','screening','acp']], ['Conditions',['cholesterol','memory','weight','sick']], ['My picks',['books','phone','ai','devices']]];
+    const GROUPS = [['Prepare',['visit']], ['Prevent',['vaccines','screening','acp']], ['Conditions',['hypertension','cholesterol','memory','weight','sick']], ['My picks',['books','phone','ai','devices']]];
     const used = new Set(GROUPS.flatMap(g=>g[1])); const rest = PSECTIONS.filter(s=>!used.has(s.id)).map(s=>s.id);
     if(rest.length) GROUPS.push(['More', rest]);
     let n = 0;
