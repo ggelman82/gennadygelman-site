@@ -351,7 +351,10 @@ figure.dg svg{width:100%;height:auto;display:block;font-family:Geist,system-ui,s
 .recap-all .recap-h{margin:0 0 10px;font-weight:600;font-size:18px;color:var(--ink)}
 .recap-all li{padding:8px 12px;border-radius:10px;color:#1a1a1a;margin:0 0 6px;list-style:none}
 .fig{margin:26px 0;border:1px solid var(--line);border-radius:18px;background:var(--paper);overflow:hidden}
-.fig img{display:block;width:100%;height:auto}
+.fig img{display:block;margin:0 auto;width:auto;height:auto;max-width:100%;max-height:380px}
+.img-dark{display:none}
+:root[data-theme="dark"] .img-light{display:none}
+:root[data-theme="dark"] .img-dark{display:block}
 .fig figcaption{padding:12px 16px;font-size:16px;color:var(--soft);line-height:1.5;background:var(--paper)}
 .s ul,.s ol{padding-left:22px}
 .s li{margin:6px 0}
@@ -453,7 +456,7 @@ figure.dg svg{width:100%;height:auto;display:block;font-family:Geist,system-ui,s
 <section class="s" id="h06" aria-labelledby="h06-h">
 <span class="sec-num">06</span>
 <h2 id="h06-h" data-toc="Treatment starts with lifestyle">Treatment starts with lifestyle</h2>
-<figure class="fig"><img src="/patients/hypertension/img/lifestyle.webp" alt="Five icons: physical activity, low sodium and home cooking, healthy weight, quality sleep, and stress relief." loading="lazy"><figcaption>Figure 5. Five habits that help lower blood pressure: activity, low sodium, healthy weight, sleep, and stress relief.</figcaption></figure>
+<figure class="fig"><img class="img-light" src="/patients/hypertension/img/lifestyle.webp" alt="Five icons: physical activity, low sodium and home cooking, healthy weight, quality sleep, and stress relief." loading="lazy"><img class="img-dark" src="/patients/hypertension/img/lifestyle-dark.webp" alt="Five icons: physical activity, low sodium and home cooking, healthy weight, quality sleep, and stress relief." loading="lazy"><figcaption>Figure 5. Five habits that help lower blood pressure: activity, low sodium, healthy weight, sleep, and stress relief.</figcaption></figure>
 <p>For most people with elevated blood pressure, lifestyle changes come first, and they can make a real difference. The guideline recommends trying them for three to six months before we start medicine, when the reading isn’t severe. Many patients get meaningful drops from changes like these, and they carry no medication side effects.</p>
 <p>The main changes are reducing salt, eating well, losing excess weight, being more physically active, limiting alcohol, managing stress, sleeping well, and not smoking.</p>
 <h3>The role of sodium</h3>
