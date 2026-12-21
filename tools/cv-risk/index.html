@@ -151,11 +151,16 @@ body,button,input,select,textarea,label{font-family:Geist,system-ui,-apple-syste
 pre,code,textarea.mono{font-family:'Geist Mono',ui-monospace,monospace}
 h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;letter-spacing:-.01em}
 :root{--bg:#f7f8fb;--accent:#3b54c4;--text:#0e1734}</style></head>
-<body><div id="gg-hd" role="banner"><div class="in"><a class="br" href="/"><span class="mk">GG</span><span class="bn">Gennady Gelman, MD</span></a><nav aria-label="Site"><a href="/">Home</a><a href="/#clinician">Tools</a><a href="/#about">About</a></nav></div></div><div id="gg-nt"><p><b>For licensed clinicians and trainees.</b> Not intended for patient self-use.</p></div>
+<body>
+<div id="todoBar" role="navigation" aria-label="Progress" style="position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid #e3e3e3;padding:8px 12px;font-size:13px;display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center">
+  <b id="todoCount">Required fields: checking</b>
+  <a href="#step1">1 PREVENT inputs</a><a href="#step2">2 CAC</a><a href="#step3">3 Other markers</a><a href="#step4">4 Lipids and calculate</a>
+  <span id="todoRisk" style="margin-left:auto;font-weight:700"></span>
+</div><div id="gg-hd" role="banner"><div class="in"><a class="br" href="/"><span class="mk">GG</span><span class="bn">Gennady Gelman, MD</span></a><nav aria-label="Site"><a href="/">Home</a><a href="/#clinician">Tools</a><a href="/#about">About</a></nav></div></div><div id="gg-nt"><p><b>For licensed clinicians and trainees.</b> Not intended for patient self-use.</p></div>
 <main>
 <div class="top">
   <div>
-    <h1>CV Risk Decision Tool <span style="color:#63708a">v40</span></h1>
+    <h1>CV Risk Decision Tool <span style="color:#63708a">v41</span></h1>
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   <div class="small" style="margin-top:6px">Want the chart paste box? <a href="/tools/cv-risk/downloads/cv-risk-local.html" download>Download the local version with the parser</a>. It runs on your own computer and sends nothing anywhere. Do not paste patient data into this public page.</div>
   </div>
@@ -404,6 +409,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 <div class="card patient">
   <div class="kicker">Patient output</div>
   <h2 style="margin-top:4px">Patient letter</h2>
+  <div id="startStatinBox" class="whatif" style="display:none"></div>
   <div class="row" style="margin-bottom:8px"><button class="chip" type="button" onclick="copyLetter()">Copy letter text</button><span id="copyStatus" class="small"></span></div>
   <textarea id="patientText" style="min-height:390px"></textarea>
   <div class="small" style="margin-top:7px">Patient output uses PREVENT for overall cardiovascular risk. MESA stays clinician-facing because it predicts a different coronary endpoint.</div>
@@ -735,6 +741,12 @@ function ldlGoalInfo(p){
   return {goal:100,why:'no diabetes, no current smoking, no established ASCVD, LDL-C under 190 mg/dL'};
 }
 function ldlGoal(p,ascvdRisk){return ldlGoalInfo(p).goal}
+function lipidQuiet(p,ascvdRisk){
+  if(p.prevention!=='primary'||ascvdRisk==null||!(ascvdRisk<5)) return false;
+  if(p.dm===1||p.smoking===1) return false;
+  if(p.ldl!=null&&p.ldl>=190) return false;
+  return true;
+}
 function priorityCandidates(p,ascvdRisk){
   const out=[];
   if(p.smoking===1){
@@ -749,7 +761,7 @@ function priorityCandidates(p,ascvdRisk){
     out.push({key:'bp',score:s,title:'Blood pressure',body:txt});
   }
   const goal=ldlGoal(p,ascvdRisk);
-  if(p.ldl!=null){
+  if(p.ldl!=null&&!lipidQuiet(p,ascvdRisk)){
     let s=15,txt='';
     if(p.ldl>=190){s=95;txt='LDL-C is ≥190 mg/dL. Lipid lowering is a major treatment priority independent of short-term calculated risk.'}
     else if(goal!=null){
@@ -867,12 +879,15 @@ function renderRecommendations(p,ascvdRisk){
   $('recommendations').innerHTML=rec.map(x=>`<div class="rec ${x[0]}"><b>${x[1]}</b>${x[2]}</div>`).join('');
 }
 function patientLipidParagraph(p,ascvdRisk){
+  if(!isLipidLowering(p.med)&&p.statin!==1&&startStatin==='yes') return 'We recommend starting a statin to lower your cholesterol. We can review the dose and any side effects together.';
+  if(!isLipidLowering(p.med)&&p.statin!==1&&startStatin==='no') return 'We talked about starting a statin. We agreed not to start one right now, and we will review it again at your next visit.';
   if(p.ldl==null) return '';
   const goal=ldlGoal(p,ascvdRisk);
   const med=medLabel(p.med)+(p.dose?' '+p.dose:'');
   const safety=(p.repro==='pregnant'||p.repro==='planning'||p.repro==='lactating')
     ? ' Pregnancy, pregnancy planning, or breastfeeding changes which cholesterol medicines are safe, so we should review your medicine before making any change.' : '';
 
+  if(lipidQuiet(p,ascvdRisk)) return 'Your cholesterol looks acceptable.';
   if(p.ldl>=190){
     return `Your LDL cholesterol is ${p.ldl} mg/dL. A level of 190 or higher is important even when short-term risk is low. We should use the strongest cholesterol-lowering treatment you can safely tolerate and recheck the level.${safety}`;
   }
@@ -896,7 +911,7 @@ function patientBpParagraph(p){
   if(p.sbp>=180) return `Your systolic blood pressure is ${p.sbp} mm Hg. This is severely elevated and should be confirmed and addressed promptly.`;
   if(p.sbp>=140) return `Your systolic blood pressure is ${p.sbp} mm Hg, clearly above the usual goal of less than 130. We should confirm the pattern with home readings and strengthen treatment.`;
   if(p.sbp>=130) return `Your systolic blood pressure is ${p.sbp} mm Hg, modestly above the usual goal of less than 130. Home readings can help determine whether treatment should change.`;
-  return `Your systolic blood pressure is ${p.sbp} mm Hg, at the usual goal of less than 130. Continue the strategy that is keeping it controlled.`;
+  return p.bptreat===1?'Your blood pressure is controlled.':'Your blood pressure is normal.';
 }
 function patientPriorityParagraph(p,ascvdRisk){
   const list=priorityCandidates(p,ascvdRisk);
@@ -1039,8 +1054,17 @@ async function updateMesa(p){
   vals.classList.remove('hidden');
 }
 function refreshMissing(){highlightMissing(getP())}
-function updateNonHdl(){const t=n('tc'),h=n('hdl'),box=$('nonHdlBox');if(!box)return;if(t===null||h===null||Number.isNaN(t)||Number.isNaN(h)){box.style.display='none';box.textContent='';return}box.style.display='block';box.textContent='Non-HDL = total cholesterol minus HDL: '+t+' − '+h+' = '+(t-h)+' mg/dL'}
-document.addEventListener('input',updateNonHdl);
+function updateTodo(){
+  const el=$('todoCount'); if(!el) return;
+  const p=getP();
+  if(p.prevention!=='primary'){el.textContent='Secondary prevention: primary-prevention inputs not required';$('todoRisk').textContent='';return}
+  const miss=requiredMissing(p).length;
+  el.textContent=miss?`Required fields left: ${miss}`:'All required PREVENT fields are set';
+  const rr=miss?null:calcPrevent(p);
+  $('todoRisk').textContent=rr&&Number.isFinite(rr.ascvd10)?`10-year ASCVD: ${rr.ascvd10.toFixed(1)}%`:'';
+}
+function updateNonHdl(){updateTodo();const t=n('tc'),h=n('hdl'),box=$('nonHdlBox');if(!box)return;if(t===null||h===null||Number.isNaN(t)||Number.isNaN(h)){box.style.display='none';box.textContent='';return}box.style.display='block';box.textContent='Non-HDL = total cholesterol minus HDL: '+t+' − '+h+' = '+(t-h)+' mg/dL'}
+document.addEventListener('input',()=>{updateNonHdl();updateTodo()});
 document.addEventListener('input',refreshMissing);
 document.addEventListener('change',refreshMissing);
 function reconcileStatin(){const st=$('statinUse').value,m=$('med').value;if(st==='0'&&isStatin(m))$('med').value='none';else if(st==='1'&&(m==='unknown'||m==='none'))$('med').value='statin_unspecified';renderTri()}
@@ -1049,13 +1073,21 @@ function calculateNow(){reconcileStatin();
   if(miss.length){ highlightMissing(p); $('step1').scrollIntoView({behavior:'smooth',block:'start'}); return; }
   calculate(true);
 }
+let startStatin=null;
+function setStartStatin(v){startStatin=startStatin===v?null:v;calculateSoft()}
+function renderStatinChoice(p){
+  const box=$('startStatinBox'); if(!box) return;
+  const show=!isLipidLowering(p.med)&&p.statin!==1;
+  box.style.display=show?'block':'none';
+  box.innerHTML=show?`<div class="kicker">Start a statin?</div><div class="row"><button type="button" class="chip${startStatin==='yes'?' on':''}" onclick="setStartStatin('yes')">Yes</button><button type="button" class="chip${startStatin==='no'?' on':''}" onclick="setStartStatin('no')">No</button></div><div class="small">Choosing Yes or No changes the cholesterol paragraph in the patient letter.</div>`:'';
+}
 async function calculate(scroll=true){reconcileStatin();
   const p=getP();highlightMissing(p);$('results').style.display='block';
   const rr=calcPrevent(p);renderPrevent(p,rr);renderLpaEffect(p,rr);
   if(p.prevention==='primary'&&rr){renderComparisons(p,rr.model);buildWhat(p,rr.model,rr.ascvd10)}
   const ascvdRisk=rr?.ascvd10??null;
   renderPriority(p,ascvdRisk);renderBiomarkers(p,ascvdRisk);renderRecommendations(p,ascvdRisk);
-  $('patientText').value=patientMessage(p,rr,ascvdRisk);
+  $('patientText').value=patientMessage(p,rr,ascvdRisk);renderStatinChoice(p);
   updateMesa(p);
   if(scroll)$('results').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -1086,7 +1118,7 @@ function setHasCAC(yes){
   calculateSoft();
 }
 function setv(id,v){if(v!==null&&v!==undefined&&v!=='')$(id).value=String(v).trim()}
-function clearAll(){
+function clearAll(){startStatin=null;
   ['age','sbp','egfr','tc','hdl','ldl','tg','bmi','lpa','apob','hscrp','a1c','uacr','sdi','cac','dose','bpmednames'].forEach(id=>$(id).value='');updateNonHdl();
   ['sex','dm','smoke','bptx','fhhx','statinUse'].forEach(id=>$(id).value='');
   $('med').value='unknown';$('cacQual').value='unknown';$('repro').value='unspecified';
