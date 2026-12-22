@@ -160,7 +160,7 @@ h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;lett
 <main>
 <div class="top">
   <div>
-    <h1>CV Risk Decision Tool <span style="color:#63708a">v41</span></h1>
+    <h1>CV Risk Decision Tool <span style="color:#63708a">v42</span></h1>
     <div class="sub">Clinician use only • AHA PREVENT + race-free MESA CAC risk + 2026 dyslipidemia decision support</div>
   <div class="small" style="margin-top:6px">Want the chart paste box? <a href="/tools/cv-risk/downloads/cv-risk-local.html" download>Download the local version with the parser</a>. It runs on your own computer and sends nothing anywhere. Do not paste patient data into this public page.</div>
   </div>
@@ -1067,7 +1067,7 @@ function patientMessage(p,rr,ascvdRisk){
   const paragraphs=[];
   if(p.prevention==='primary'){
     let risk=`Your estimated chance of a heart attack, stroke, or another artery-related cardiovascular event in the next 10 years is ${pct(rr.ascvd10)}. This is in the ${band(rr.ascvd10).toLowerCase()} range.`;
-    risk+=' These estimates help guide prevention but cannot predict exactly what will happen to you.';
+   
     paragraphs.push(risk);
   }else{
     paragraphs.push('Because you already have plaque-related disease in the heart or arteries, a primary-prevention risk calculator is not the right guide. The goal is to prevent another cardiovascular event by controlling the important risk factors.');
